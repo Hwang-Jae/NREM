@@ -44,6 +44,7 @@
                 <!-- Navigation Links with View Toggle Logic -->
                 <button onclick="toggleView('dashboard')" id="nav-btn-dashboard" class="text-emerald-400 font-bold transition-colors border-b-2 border-emerald-400 pb-1">종합 대시보드</button>
                 <button onclick="toggleView('history')" id="nav-btn-history" class="hover:text-emerald-400 text-slate-300 transition-colors pb-1 border-b-2 border-transparent hover:border-emerald-400/50">기부 상세 이력</button>
+                <button onclick="toggleView('analytics')" id="nav-btn-analytics" class="hover:text-emerald-400 text-slate-300 transition-colors pb-1 border-b-2 border-transparent hover:border-emerald-400/50">통합 데이터 시각화</button>
             </div>
 
             <div class="flex items-center space-x-3">
@@ -214,7 +215,7 @@
                                         <option value="엔브이에이치코리아 경주">엔브이에이치코리아 경주 공장</option>
                                         <option value="엔브이에이치플로어 경주">엔브이에이치플로어시스템 경주 공장</option>
                                         <option value="엔브이에이치오버헤드 울산">엔브이에이치오버헤드시스템 울산 공장</option>
-                                        <option value="엔비티에스 울산">엔비티에스 울산(전동화공장)</option>
+                                        <option value="엔브이에이치코리아 울산">엔브이에이치코리아 울산(전동화공장)</option>
                                         <option value="엔브이에이치오버헤드 광주">엔브이에이치오버헤드시스템 광주 공장</option>
                                     </optgroup>
                                 </select>
@@ -426,7 +427,7 @@
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                    <!-- Takeover & Security Pledge Card -->
+                    <!-- Takeover & Security Pledge Card (New) -->
                     <div class="border border-slate-200 rounded-xl p-5 bg-slate-50 flex flex-col justify-between">
                         <div>
                             <div class="flex items-center justify-between mb-3">
@@ -575,6 +576,68 @@
             </div>
         </div>
 
+        <!-- ANALYTICS VIEW (Hidden by default) -->
+        <div id="analytics-view" class="hidden space-y-6">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center border-b border-slate-300 pb-4 mb-4 gap-4">
+                <div>
+                    <h2 class="text-2xl font-black text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-line text-emerald-600"></i> 전사 데이터 통합 시각화 분석
+                    </h2>
+                    <p class="text-sm text-slate-500 mt-1">사업장별, 월별, 장비군별 기부 현황 및 전체 파이프라인 지표를 다각도로 분석합니다.</p>
+                </div>
+                <button onclick="renderAnalytics()" class="bg-white border border-slate-300 shadow-sm hover:bg-slate-50 text-slate-700 px-4 py-2 rounded-lg text-sm font-bold transition">
+                    <i class="fa-solid fa-rotate-right mr-1 text-emerald-600"></i> 차트 데이터 새로고침
+                </button>
+            </div>
+
+            <!-- Analytics Charts Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- 월별 기부 추이 차트 -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-slate-800 text-sm"><i class="fa-solid fa-calendar-days text-indigo-500 mr-1.5"></i> 월별 불용자산 수거 추이</h3>
+                        <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-1 rounded font-semibold">총량 기준 (대)</span>
+                    </div>
+                    <div class="w-full h-64 relative">
+                        <canvas id="chart-monthly-trend"></canvas>
+                    </div>
+                </div>
+
+                <!-- 사업장별 누적 기부량 순위 -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-slate-800 text-sm"><i class="fa-solid fa-building text-blue-500 mr-1.5"></i> 사업장별 누적 기부량 순위</h3>
+                        <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-1 rounded font-semibold">Top 10 거점</span>
+                    </div>
+                    <div class="w-full h-64 relative">
+                        <canvas id="chart-factory-rank"></canvas>
+                    </div>
+                </div>
+
+                <!-- 장비 카테고리 구성비 -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-slate-800 text-sm"><i class="fa-solid fa-shapes text-orange-500 mr-1.5"></i> 전사 기부 장비군 구성비</h3>
+                        <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-1 rounded font-semibold">비율 (%)</span>
+                    </div>
+                    <div class="w-full h-64 relative">
+                        <canvas id="chart-category-dist"></canvas>
+                    </div>
+                </div>
+
+                <!-- 파이프라인 단계별 분포 -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-slate-800 text-sm"><i class="fa-solid fa-filter text-emerald-500 mr-1.5"></i> 현재 파이프라인 체류 현황</h3>
+                        <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-1 rounded font-semibold">단계별 볼륨</span>
+                    </div>
+                    <div class="w-full h-64 relative">
+                        <canvas id="chart-stage-dist"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
     </main>
 
     <!-- Modal Dialog System for Mock Proof Document Viewers & Step Upgrades -->
@@ -652,37 +715,40 @@
         // Chart.js Instances
         let financialChart = null;
         let carbonChart = null;
+        
+        // Analytics Chart Instances
+        let trendChart = null;
+        let factoryChart = null;
+        let categoryChart = null;
+        let stageChart = null;
 
         // UI Initial Load
         document.addEventListener('DOMContentLoaded', () => {
             setupLoginHandler();
         });
 
-        // Toggle View Logic (Dashboard vs History)
+        // Toggle View Logic (Dashboard vs History vs Analytics)
         function toggleView(viewName) {
-            const dashboard = document.getElementById('dashboard-view');
-            const history = document.getElementById('history-view');
-            const btnDash = document.getElementById('nav-btn-dashboard');
-            const btnHist = document.getElementById('nav-btn-history');
+            const views = ['dashboard', 'history', 'analytics'];
+            
+            views.forEach(v => {
+                const el = document.getElementById(v + '-view');
+                const btn = document.getElementById('nav-btn-' + v);
+                
+                if (v === viewName) {
+                    el.classList.remove('hidden');
+                    btn.classList.add('text-emerald-400', 'border-emerald-400');
+                    btn.classList.remove('text-slate-300', 'border-transparent');
+                } else {
+                    el.classList.add('hidden');
+                    btn.classList.remove('text-emerald-400', 'border-emerald-400');
+                    btn.classList.add('text-slate-300', 'border-transparent');
+                }
+            });
 
-            if (viewName === 'dashboard') {
-                dashboard.classList.remove('hidden');
-                history.classList.add('hidden');
-                
-                btnDash.classList.add('text-emerald-400', 'border-emerald-400');
-                btnDash.classList.remove('text-slate-300', 'border-transparent');
-                
-                btnHist.classList.remove('text-emerald-400', 'border-emerald-400');
-                btnHist.classList.add('text-slate-300', 'border-transparent');
-            } else {
-                dashboard.classList.add('hidden');
-                history.classList.remove('hidden');
-                
-                btnHist.classList.add('text-emerald-400', 'border-emerald-400');
-                btnHist.classList.remove('text-slate-300', 'border-transparent');
-                
-                btnDash.classList.remove('text-emerald-400', 'border-emerald-400');
-                btnDash.classList.add('text-slate-300', 'border-transparent');
+            // 시각화 탭을 열었을 때 차트 렌더링 호출
+            if (viewName === 'analytics') {
+                renderAnalytics();
             }
         }
 
@@ -787,6 +853,12 @@
                 updateAggregatedMetrics();
                 initPlantSelectionCounters();
                 renderHistoryTable(); 
+                
+                // 차트가 보이는 상태라면 업데이트
+                if (!document.getElementById('analytics-view').classList.contains('hidden')) {
+                    renderAnalytics();
+                }
+
             } catch(e) {
                 console.error("데이터 동기화 실패: ", e);
             }
@@ -795,8 +867,7 @@
         // ==========================================
         // SINGLE SOURCE OF TRUTH (상태 관리 최적화)
         // ==========================================
-        // OCR로 인한 품목 수량 변동이나 추가/제거가 발생했을 때(예: DES_STS 단계) 
-        // 하위 테이블의 수량을 모두 무시하고 가장 최신 단계 테이블의 데이터를 덮어씌웁니다.
+        // 더 높은 단계의 테이블(예: DES_STS)의 데이터가 존재하면 기존 아이템(수량) 구성을 비우고 새로 세팅(OCR 확정본 반영)
         function buildTrackingDictionary() {
             let trackingDict = {};
             const allTables = [
@@ -809,16 +880,14 @@
                     if (!trackingDict[row.job_id]) {
                         trackingDict[row.job_id] = { 
                             job_id: row.job_id, factory: row.factory, items: {}, stage: table.stage, 
-                            lastItemStage: 0, // 아이템을 기록한 가장 최근 단계를 추적
+                            lastItemStage: 0, 
                             des_flag: row.des_flag, rep_flag: row.rep_flag,
                             dates: { sub: null, get: null, arr: null, des: null, don: null, cer: null }
                         };
                     }
                     if (table.stage >= trackingDict[row.job_id].stage) trackingDict[row.job_id].stage = table.stage;
                     
-                    // --- 핵심 로직: 상위 단계 데이터로 Items 덮어쓰기 ---
-                    // 이전 단계(예: PRO, GET)에서 등록된 내역이 있더라도 
-                    // 더 높은 단계(예: DES)의 테이블 데이터가 존재하면 기존 item 구성을 비우고 새로 세팅합니다. (OCR 확정본 반영)
+                    // 핵심 로직: 상위 단계 데이터로 Items 완전 덮어쓰기
                     if (table.stage > trackingDict[row.job_id].lastItemStage) {
                         trackingDict[row.job_id].items = {};
                         trackingDict[row.job_id].lastItemStage = table.stage;
@@ -831,7 +900,7 @@
                     if (row.sub_date) trackingDict[row.job_id].dates.sub = row.sub_date;
                     if (row.get_date) trackingDict[row.job_id].dates.get = row.get_date;
                     if (row.arr_date) trackingDict[row.job_id].dates.arr = row.arr_date;
-                    if (row.des_date && row.des_date !== row.arr_date) trackingDict[row.job_id].dates.des = row.des_date;
+                    if (row.des_date) trackingDict[row.job_id].dates.des = row.des_date;
                     if (row.don_date) trackingDict[row.job_id].dates.don = row.don_date;
                     if (row.cer_date) trackingDict[row.job_id].dates.cer = row.cer_date;
                 });
@@ -839,8 +908,6 @@
             return trackingDict;
         }
 
-        // 전체 Aggregation 로직도 buildTrackingDictionary()를 참조하도록 개선하여
-        // OCR 처리되어 확정된 정확한 수량만이 통계 및 차트에 반영되도록 합니다.
         function updateAggregatedMetrics() {
             const trackingDict = buildTrackingDictionary();
             
@@ -849,7 +916,7 @@
 
             Object.values(trackingDict).forEach(job => {
                 let jobTotalQty = 0;
-                // 최신 확정된 job.items 기준으로 모든 통계를 산출합니다.
+                // 확정된 최신 수량을 기준으로 산출
                 Object.entries(job.items).forEach(([type, qty]) => {
                     const q = Number(qty);
                     jobTotalQty += q;
@@ -867,7 +934,7 @@
                     if (job.dates.don) donationReceiptTotal += assessedVal;
                 });
                 
-                if (job.dates.arr) { // Represents DES_STS or above
+                if (job.dates.arr) { // Represents DES_STS or above (Takeover document verified)
                     takeoverJobs.add(job.job_id);
                 }
             });
@@ -939,6 +1006,129 @@
             }
         }
 
+        function renderAnalytics() {
+            const trackingDict = buildTrackingDictionary();
+            
+            let monthlyData = {};
+            let factoryData = {};
+            let categoryData = {};
+            let stageData = { '1. 기부신청': 0, '2. 일정조율': 0, '3. 수거계획': 0, '4. 파쇄/증빙': 0 };
+
+            Object.values(trackingDict).forEach(job => {
+                let jobQty = 0;
+                Object.entries(job.items).forEach(([type, qty]) => {
+                    const q = Number(qty);
+                    jobQty += q;
+                    // Category Data
+                    categoryData[type] = (categoryData[type] || 0) + q;
+                });
+
+                // Monthly Data based on submission date
+                const dateStr = job.dates.sub;
+                if(dateStr) {
+                    const month = dateStr.substring(0, 7); // YYYY-MM
+                    monthlyData[month] = (monthlyData[month] || 0) + jobQty;
+                }
+
+                // Factory Data
+                factoryData[job.factory] = (factoryData[job.factory] || 0) + jobQty;
+
+                // Pipeline Stage Data
+                if(job.stage === 1) stageData['1. 기부신청'] += jobQty;
+                else if(job.stage === 2) stageData['2. 일정조율'] += jobQty;
+                else if(job.stage === 3) stageData['3. 수거계획'] += jobQty;
+                else if(job.stage >= 4) stageData['4. 파쇄/증빙'] += jobQty;
+            });
+
+            // Prepare Chart Arrays
+            const sortedMonths = Object.keys(monthlyData).sort();
+            const trendLabels = sortedMonths;
+            const trendValues = sortedMonths.map(m => monthlyData[m]);
+
+            // 상위 10개 사업장 정렬
+            const sortedFactories = Object.keys(factoryData).sort((a,b) => factoryData[b] - factoryData[a]).slice(0, 10); 
+            const factoryLabels = sortedFactories;
+            const factoryValues = sortedFactories.map(f => factoryData[f]);
+
+            const categoryLabels = Object.keys(categoryData);
+            const categoryValues = categoryLabels.map(c => categoryData[c]);
+            const categoryColors = ['#0ea5e9', '#8b5cf6', '#14b8a6', '#f59e0b', '#ec4899', '#64748b'];
+
+            const stageLabels = Object.keys(stageData);
+            const stageValues = stageLabels.map(s => stageData[s]);
+
+            // 1. Monthly Trend Chart
+            if(trendChart) {
+                trendChart.data.labels = trendLabels;
+                trendChart.data.datasets[0].data = trendValues;
+                trendChart.update();
+            } else {
+                const ctxTrend = document.getElementById('chart-monthly-trend').getContext('2d');
+                trendChart = new Chart(ctxTrend, {
+                    type: 'line',
+                    data: {
+                        labels: trendLabels,
+                        datasets: [{
+                            label: '수거 등록 볼륨', data: trendValues,
+                            borderColor: '#6366f1', backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                            borderWidth: 2, fill: true, tension: 0.3, pointBackgroundColor: '#fff', pointBorderColor: '#6366f1'
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { borderDash: [2, 4] } }, x: { grid: { display: false } } } }
+                });
+            }
+
+            // 2. Factory Rank Chart
+            if(factoryChart) {
+                factoryChart.data.labels = factoryLabels;
+                factoryChart.data.datasets[0].data = factoryValues;
+                factoryChart.update();
+            } else {
+                const ctxFact = document.getElementById('chart-factory-rank').getContext('2d');
+                factoryChart = new Chart(ctxFact, {
+                    type: 'bar',
+                    data: {
+                        labels: factoryLabels,
+                        datasets: [{ label: '누적 기부(대)', data: factoryValues, backgroundColor: '#3b82f6', borderRadius: 4 }]
+                    },
+                    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true }, y: { ticks: { font: { size: 10, family: 'Noto Sans KR' } } } } }
+                });
+            }
+
+            // 3. Category Distribution Chart
+            if(categoryChart) {
+                categoryChart.data.labels = categoryLabels;
+                categoryChart.data.datasets[0].data = categoryValues;
+                categoryChart.update();
+            } else {
+                const ctxCat = document.getElementById('chart-category-dist').getContext('2d');
+                categoryChart = new Chart(ctxCat, {
+                    type: 'polarArea',
+                    data: {
+                        labels: categoryLabels,
+                        datasets: [{ data: categoryValues, backgroundColor: categoryColors.map(c => c + '80'), borderColor: categoryColors, borderWidth: 1 }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { font: { size: 11, family: 'Noto Sans KR' } } } } }
+                });
+            }
+
+            // 4. Pipeline Stage Chart
+            if(stageChart) {
+                stageChart.data.datasets[0].data = stageValues;
+                stageChart.update();
+            } else {
+                const ctxStage = document.getElementById('chart-stage-dist').getContext('2d');
+                stageChart = new Chart(ctxStage, {
+                    type: 'bar',
+                    data: {
+                        labels: stageLabels,
+                        datasets: [{ label: '대기 자산(대)', data: stageValues, backgroundColor: ['#3b82f6', '#eab308', '#6366f1', '#10b981'], borderRadius: 6 }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { borderDash: [2, 4] } } } }
+                });
+            }
+        }
+
         function initPlantSelectionCounters() {
             const summaryList = document.getElementById('plant-quick-list');
             summaryList.innerHTML = '';
@@ -957,7 +1147,7 @@
                 { name: "엔티엠 WTC R&BD", type: "R&BD" }, { name: "브이피케이 DESIGN", type: "DESIGN" },
                 { name: "엔브이에이치오버헤드 아산", type: "PLANT" }, { name: "엔브이에이치플로어 구미", type: "PLANT" },
                 { name: "GH신소재 구미", type: "PLANT" }, { name: "엔브이에이치코리아 경주", type: "PLANT" },
-                { name: "엔브이에이치오버헤드 울산", type: "PLANT" }, { name: "엔비티에스 울산", type: "PLANT" }
+                { name: "엔브이에이치오버헤드 울산", type: "PLANT" }, { name: "엔브이에이치코리아 울산", type: "PLANT" }
             ];
 
             plantsList.forEach(p => {
@@ -1030,11 +1220,11 @@
 
                 if (isAdmin) {
                     if (item.stage === 1) {
-                        nextActionBtn = `<button onclick="initiateNextStageDialog('${jobId}', 2)" class="text-[10px] bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-1 px-2 rounded flex items-center gap-1">일정조율 승인 <i class="fa-solid fa-chevron-right"></i></button>`;
+                        nextActionBtn = `<button onclick="initiateNextStageDialog('${jobId}', 2)" class="text-[10px] bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-1 px-2 rounded flex items-center gap-1">일정 확정 <i class="fa-solid fa-chevron-right"></i></button>`;
                     } else if (item.stage === 2) {
-                        nextActionBtn = `<button onclick="initiateNextStageDialog('${jobId}', 3)" class="text-[10px] bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-1 px-2 rounded flex items-center gap-1">수거계획 확정 <i class="fa-solid fa-chevron-right"></i></button>`;
+                        nextActionBtn = `<button onclick="initiateNextStageDialog('${jobId}', 3)" class="text-[10px] bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-1 px-2 rounded flex items-center gap-1 w-full justify-center">인계인수서/계획확정 <i class="fa-solid fa-chevron-right"></i></button>`;
                     } else if (item.stage === 3) {
-                        nextActionBtn = `<button onclick="initiateNextStageDialog('${jobId}', 4)" class="text-[10px] bg-slate-700 hover:bg-slate-800 text-white font-bold py-1 px-2 rounded flex items-center gap-1 w-full justify-center">인계인수서/수거완료 이관 <i class="fa-solid fa-chevron-right"></i></button>`;
+                        nextActionBtn = `<button onclick="initiateNextStageDialog('${jobId}', 4)" class="text-[10px] bg-slate-700 hover:bg-slate-800 text-white font-bold py-1 px-2 rounded flex items-center gap-1 w-full justify-center">수거 완료 이관 <i class="fa-solid fa-chevron-right"></i></button>`;
                     } else if (item.stage >= 4) {
                         let buttons = [];
                         if (isArrived && !isDestroyed) {
@@ -1124,10 +1314,9 @@
                     else if (item.dates.arr) { statusText = "수거(입고) 확정"; statusColor = "bg-slate-200 text-slate-800"; }
                 }
 
-                // Format Dates (Safe render)
                 const safeDate = (d) => d ? d.split('T')[0] : '-';
 
-                // OCR/수거 완료된 경우 강조 효과 부여 (초록 테두리 등)
+                // OCR/수거 완료된 경우 강조 효과 부여
                 const isConfirmed = item.stage >= 4;
 
                 const tr = document.createElement('tr');
@@ -1251,34 +1440,13 @@
                                 </div>
                             </div>
                         </div>
-                        <button onclick="commitStageUpgrade('${jobId}', 2)" class="w-full bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-3 rounded-lg text-sm">일정 조율 단계 등록 실행</button>
+                        <button onclick="commitStageUpgrade('${jobId}', 2)" class="w-full bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-3 rounded-lg text-sm">일정 확정 단계 등록</button>
                     </div>
                 `;
             } else if (targetStage === 3) {
                 content.innerHTML = `
                     <div class="space-y-4">
-                        <h3 class="text-lg font-bold text-slate-900"><i class="fa-solid fa-truck text-indigo-600 mr-1"></i> 수거 계획 확정 이관 (GET_STS)</h3>
-                        <p class="text-xs text-slate-500">협의된 기기 수거 대상을 지정 수거 차량 및 일정으로 매핑 완료합니다.</p>
-                        <div class="space-y-3 bg-slate-50 p-4 rounded-xl text-xs border">
-                            <div><strong>신청 자산 정보:</strong> ${d.factory} / <br><span class="text-emerald-600 font-bold">${itemsText}</span></div>
-                            <div class="grid grid-cols-2 gap-3 pt-2">
-                                <div>
-                                    <label class="block font-bold mb-1">확정 일자</label>
-                                    <input type="date" id="form-con-date" value="${d.dates.con || today}" class="w-full p-2 border bg-slate-100" readonly>
-                                </div>
-                                <div>
-                                    <label class="block font-bold mb-1">수거 예정 일자</label>
-                                    <input type="date" id="form-get-date" value="${today}" class="w-full p-2 border rounded">
-                                </div>
-                            </div>
-                        </div>
-                        <button onclick="commitStageUpgrade('${jobId}', 3)" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-lg text-sm">수거 계획 확정 이관</button>
-                    </div>
-                `;
-            } else if (targetStage === 4) {
-                content.innerHTML = `
-                    <div class="space-y-4">
-                        <h3 class="text-lg font-bold text-slate-900"><i class="fa-solid fa-file-pdf text-slate-700 mr-1"></i> 양여물품 인계인수서 등록 (DES_STS 입고)</h3>
+                        <h3 class="text-lg font-bold text-slate-900"><i class="fa-solid fa-file-pdf text-indigo-600 mr-1"></i> 양여물품 인계인수서 등록 (GET_STS)</h3>
                         <p class="text-xs text-slate-500">인계인수서 PDF를 업로드하고 AI를 통해 실 수거 수량을 최종 확정합니다.</p>
                         
                         <div class="space-y-3 bg-slate-50 p-4 rounded-xl text-xs border">
@@ -1296,16 +1464,33 @@
 
                             <div class="grid grid-cols-2 gap-3 pt-3 mt-2 border-t">
                                 <div>
-                                    <label class="block font-bold mb-1">수거(예정) 일자</label>
-                                    <input type="date" value="${d.dates.get || today}" class="w-full p-2 border bg-slate-100" readonly>
+                                    <label class="block font-bold mb-1">확정 일자</label>
+                                    <input type="date" id="form-con-date" value="${d.dates.con || today}" class="w-full p-2 border bg-slate-100" readonly>
                                 </div>
                                 <div>
-                                    <label class="block font-bold mb-1">입고 도착 일자 (arr_date)</label>
-                                    <input type="date" id="form-arr-date" value="${today}" class="w-full p-2 border rounded">
+                                    <label class="block font-bold mb-1">수거 예정 일자</label>
+                                    <input type="date" id="form-get-date" value="${today}" class="w-full p-2 border rounded">
                                 </div>
                             </div>
                         </div>
-                        <button onclick="commitStageUpgrade('${jobId}', 4)" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 rounded-lg text-sm">인계인수서/수거완료 이관</button>
+                        <button onclick="commitStageUpgrade('${jobId}', 3)" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-lg text-sm">인계인수서/계획 확정 이관</button>
+                    </div>
+                `;
+            } else if (targetStage === 4) {
+                content.innerHTML = `
+                    <div class="space-y-4">
+                        <h3 class="text-lg font-bold text-slate-900"><i class="fa-solid fa-box-check text-slate-700 mr-1"></i> 수거 완료 (입고 이관)</h3>
+                        <p class="text-xs text-slate-500">자산이 입고지로 무사히 인계되었습니다. 파쇄 및 영수증 증빙 란으로 카드를 이동합니다.</p>
+                        
+                        <div class="space-y-3 bg-slate-50 p-4 rounded-xl text-xs border">
+                            <div><strong>신청 자산 정보:</strong> ${d.factory} / <br><span class="text-emerald-600 font-bold">${itemsText}</span></div>
+                            
+                            <div class="pt-2 border-t mt-2">
+                                <label class="block font-bold mb-1">입고 도착 일자 (arr_date)</label>
+                                <input type="date" id="form-arr-date" value="${today}" class="w-full p-2 border rounded">
+                            </div>
+                        </div>
+                        <button onclick="commitStageUpgrade('${jobId}', 4)" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 rounded-lg text-sm">수거 완료 이관 (증빙 대기)</button>
                     </div>
                 `;
             } else if (targetStage === 4.5) {
@@ -1407,49 +1592,30 @@
                     alertModal("일정 협의 등록 성공", "일정 수거 협의 단계(PLN_STS)로 정상 이관 완료되었습니다.");
 
                 } else if (targetStage === 3) {
+                    const conDate = document.getElementById('form-con-date').value;
                     const getDate = document.getElementById('form-get-date').value;
-                    
-                    const jobRows = db_PLN.filter(x => x.job_id === jobId);
-                    const insertData = jobRows.map(row => ({
-                        factory: row.factory, type: row.type, qty: row.qty, des_flag: row.des_flag, rep_flag: row.rep_flag,
-                        con_date: row.con_date, get_date: getDate, job_id: jobId
-                    }));
-
-                    const { error } = await supabaseClient.from('GET_STS').insert(insertData);
-                    if (error) throw error;
-                    alertModal("수거 계획 확정 완료", "수거 예정(GET_STS) 단계로 등록 이관되었습니다.");
-
-                } else if (targetStage === 4) {
-                    const arrDate = document.getElementById('form-arr-date').value;
                     const fileInput = document.getElementById('ocr-pdf-upload');
 
-                    if (!fileInput.files || fileInput.files.length === 0) {
-                        return alertModal("경고", "인계인수서(PDF) 파일을 첨부해 주십시오.");
+                    // OCR 인계인수서 업로드 (GET_STS 이관시 첨부)
+                    if (fileInput && fileInput.files && fileInput.files.length > 0) {
+                        const file = fileInput.files[0];
+                        const extension = file.name.split('.').pop();
+                        const filePath = `${jobId}_GET.${extension}`;
+                        const { error: uploadError } = await supabaseClient.storage.from('DONATE_IMG').upload(filePath, file, { upsert: true });
+                        if (uploadError) throw uploadError;
                     }
 
-                    // 1. Upload GET Evidence (PDF)
-                    const file = fileInput.files[0];
-                    const extension = file.name.split('.').pop();
-                    const filePath = `${jobId}_GET.${extension}`;
-
-                    const { error: uploadError } = await supabaseClient.storage
-                        .from('DONATE_IMG')
-                        .upload(filePath, file, { cacheControl: '3600', upsert: true });
-
-                    if (uploadError) throw uploadError;
-
-                    // 2. Insert into DES_STS (Handling OCR Multi-item adjustment)
-                    // We must bypass Not-Null on des_date by assigning arr_date temporarily.
-                    const jobRows = db_GET.filter(x => x.job_id === jobId);
+                    const jobRows = db_PLN.filter(x => x.job_id === jobId);
                     const insertData = [];
                     
+                    // OCR 데이터가 반영되어 있다면 그것을 기준으로 덮어씌움
                     if (ocrUpdatedItems) {
                         for (const [type, qty] of Object.entries(ocrUpdatedItems)) {
                             const baseRow = jobRows.find(x => x.type === type) || jobRows[0];
                             insertData.push({
                                 factory: baseRow.factory, type: type, qty: qty,
                                 des_flag: baseRow.des_flag, rep_flag: baseRow.rep_flag,
-                                arr_date: arrDate, des_date: arrDate, job_id: jobId // TEMPORARY arr_date hack to bypass constraint
+                                con_date: conDate, get_date: getDate, job_id: jobId
                             });
                         }
                     } else {
@@ -1457,15 +1623,34 @@
                             insertData.push({
                                 factory: row.factory, type: row.type, qty: row.qty,
                                 des_flag: row.des_flag, rep_flag: row.rep_flag,
-                                arr_date: arrDate, des_date: arrDate, job_id: jobId // TEMPORARY hack
+                                con_date: conDate, get_date: getDate, job_id: jobId
                             });
                         });
                     }
 
+                    const { error } = await supabaseClient.from('GET_STS').insert(insertData);
+                    if (error) throw error;
+                    alertModal("수거 계획 확정 완료", "인계인수서 업로드 및 실물 수거 지정 단계(GET_STS)로 수량이 업데이트 되었습니다.");
+                    ocrUpdatedItems = null;
+
+                } else if (targetStage === 4) {
+                    const arrDate = document.getElementById('form-arr-date').value;
+                    
+                    // DES_STS의 Not-Null 제약 위반 방지: 초기에는 임시로 arrDate를 할당. (나중에 4.5단계에서 올바른 파쇄일자로 업데이트됨)
+                    const jobRows = db_GET.filter(x => x.job_id === jobId);
+                    const insertData = jobRows.map(row => ({
+                        factory: row.factory, type: row.type, qty: row.qty,
+                        des_flag: row.des_flag, rep_flag: row.rep_flag,
+                        arr_date: arrDate, des_date: arrDate, job_id: jobId // temporary placeholder for des_date
+                    }));
+                    
                     const { error: insertError } = await supabaseClient.from('DES_STS').insert(insertData);
                     if (insertError) throw insertError;
+                    
+                    // 하지만 UI상으로는 arrDate만 있는 것처럼 보이기 위해 des_date를 null로 가상 기록 (로컬에서만)
+                    db_DES.push(...insertData.map(item => ({...item, des_date: null}))); 
+                    
                     alertModal("수거 입고 완료", "자산 수거가 완료되어 증빙 및 파쇄 란(DES_STS)으로 이동하였습니다.");
-                    ocrUpdatedItems = null;
 
                 } else if (targetStage === 4.5) {
                     const desDate = document.getElementById('form-des-date').value;
@@ -1482,12 +1667,11 @@
                     const { error: uploadError } = await supabaseClient.storage.from('DONATE_IMG').upload(filePath, file, { upsert: true });
                     if (uploadError) throw uploadError;
 
-                    // Update the DES_STS table row with the REAL destruction date. 
-                    // Add timestamp to differentiate from arr_date to clear our "hack" flag in display logic
+                    // 실제 파쇄 일자로 업데이트
                     const safeDesDate = new Date(desDate).toISOString(); 
                     const { error: updateError } = await supabaseClient.from('DES_STS').update({ des_date: safeDesDate }).eq('job_id', jobId);
                     if (updateError) throw updateError;
-                    alertModal("보안 파쇄 승인 완료", "물리적 디스크 파쇄 완료 및 증빙서 업로드가 완결되었습니다.");
+                    alertModal("보안 파쇄 승인 완료", "물리적 디스크 파쇄(DES_STS) 완료 및 증빙서 업로드가 완결되었습니다.");
 
                 } else if (targetStage === 5) {
                     const donDate = document.getElementById('form-don-date').value;
@@ -1611,100 +1795,42 @@
                 return data.filter(file => file.name.includes(prefix));
             };
 
+            const renderList = (files, icon, badgeColor, title, desc, linkPrefix) => {
+                let fileListHTML = files.length === 0 ? `<div class="text-slate-400 text-xs py-4 text-center">등록 보관된 증빙 파일이 존재하지 않습니다.</div>` :
+                    files.map(f => `
+                        <div class="flex items-center justify-between p-2 bg-white rounded border border-slate-200">
+                            <span class="text-xs font-semibold text-slate-700 truncate max-w-[280px]">${f.name}</span>
+                            <a href="${SUPABASE_URL}/storage/v1/object/public/DONATE_IMG/${f.name}" target="_blank" class="text-xs ${badgeColor} text-white font-bold py-1 px-2.5 rounded">
+                                <i class="fa-solid fa-cloud-arrow-down mr-1"></i> 확인
+                            </a>
+                        </div>
+                    `).join('');
+
+                content.innerHTML = `
+                    <div class="text-center space-y-3">
+                        <div class="${icon} text-4xl"></div>
+                        <h3 class="font-extrabold text-slate-900 text-lg">${title}</h3>
+                        <p class="text-xs text-slate-500">${desc}</p>
+                        <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl text-left text-xs space-y-2.5 max-h-64 overflow-y-auto">
+                            <span class="block font-black text-slate-800 border-b pb-1">■ 전사 아카이브 보관 이력 (${files.length} 건)</span>
+                            ${fileListHTML}
+                        </div>
+                    </div>
+                `;
+            };
+
             if (docType === 'takeover') {
                 const files = await getEvidenceList('_GET');
-                let fileListHTML = files.length === 0 ? 
-                    `<div class="text-slate-400 text-xs py-4 text-center">등록 보관된 인계인수서 증빙 파일이 존재하지 않습니다.</div>` :
-                    files.map(f => `
-                        <div class="flex items-center justify-between p-2 bg-white rounded border border-slate-200">
-                            <span class="text-xs font-semibold text-slate-700 truncate max-w-[280px]">${f.name}</span>
-                            <a href="${SUPABASE_URL}/storage/v1/object/public/DONATE_IMG/${f.name}" target="_blank" class="text-xs bg-blue-600 hover:bg-blue-700 text-white font-bold py-1 px-2.5 rounded">
-                                <i class="fa-solid fa-cloud-arrow-down mr-1"></i> 확인
-                            </a>
-                        </div>
-                    `).join('');
-
-                content.innerHTML = `
-                    <div class="text-center space-y-3">
-                        <div class="text-blue-600 text-4xl"><i class="fa-solid fa-file-signature"></i></div>
-                        <h3 class="font-extrabold text-slate-900 text-lg">양여물품 인계인수서 & 보안서약서</h3>
-                        <p class="text-xs text-slate-500">본 대시보드는 현장에서 수거 인계 시 작성된 인계인수서를 불러옵니다.</p>
-                        <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl text-left text-xs space-y-2.5 max-h-64 overflow-y-auto">
-                            <span class="block font-black text-slate-800 border-b pb-1">■ 전사 인계인수서 아카이브 (${files.length} 건)</span>
-                            ${fileListHTML}
-                        </div>
-                    </div>
-                `;
+                renderList(files, 'text-blue-600 <i class="fa-solid fa-file-signature"></i>', 'bg-blue-600 hover:bg-blue-700', '양여물품 인계인수서 & 보안서약서', '현장에서 수거 인계 시 작성 및 확인된 인계인수서를 불러옵니다.');
             } else if (docType === 'shred') {
                 const files = await getEvidenceList('_DES');
-                let fileListHTML = files.length === 0 ? 
-                    `<div class="text-slate-400 text-xs py-4 text-center">등록 보관된 실시간 파쇄 증빙 파일이 존재하지 않습니다.</div>` :
-                    files.map(f => `
-                        <div class="flex items-center justify-between p-2 bg-white rounded border border-slate-200">
-                            <span class="text-xs font-semibold text-slate-700 truncate max-w-[280px]">${f.name}</span>
-                            <a href="${SUPABASE_URL}/storage/v1/object/public/DONATE_IMG/${f.name}" target="_blank" class="text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-1 px-2.5 rounded">
-                                <i class="fa-solid fa-cloud-arrow-down mr-1"></i> 확인
-                            </a>
-                        </div>
-                    `).join('');
-
-                content.innerHTML = `
-                    <div class="text-center space-y-3">
-                        <div class="text-indigo-600 text-4xl"><i class="fa-solid fa-shield-halved"></i></div>
-                        <h3 class="font-extrabold text-slate-900 text-lg">하드디스크 물리 파쇄 증명서</h3>
-                        <p class="text-xs text-slate-500">물리 파쇄가 확보 완료된 원본 아카이브 리스트를 호출합니다.</p>
-                        <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl text-left text-xs space-y-2.5 max-h-64 overflow-y-auto">
-                            <span class="block font-black text-slate-800 border-b pb-1">■ 전사 파쇄 증빙 이력 (${files.length} 건)</span>
-                            ${fileListHTML}
-                        </div>
-                    </div>
-                `;
+                renderList(files, 'text-indigo-600 <i class="fa-solid fa-shield-halved"></i>', 'bg-indigo-600 hover:bg-indigo-700', '하드디스크 물리 파쇄 증명서', '물리 파쇄가 확보 완료된 원본 아카이브 리스트를 호출합니다.');
             } else if (docType === 'receipt') {
                 const files = await getEvidenceList('_DON');
-                let fileListHTML = files.length === 0 ? 
-                    `<div class="text-slate-400 text-xs py-4 text-center">등록 보관된 기부 영수증 증빙이 존재하지 않습니다.</div>` :
-                    files.map(f => `
-                        <div class="flex items-center justify-between p-2 bg-white rounded border border-slate-200">
-                            <span class="text-xs font-semibold text-slate-700 truncate max-w-[280px]">${f.name}</span>
-                            <a href="${SUPABASE_URL}/storage/v1/object/public/DONATE_IMG/${f.name}" target="_blank" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-1 px-2.5 rounded">
-                                <i class="fa-solid fa-cloud-arrow-down mr-1"></i> 다운로드
-                            </a>
-                        </div>
-                    `).join('');
-
-                content.innerHTML = `
-                    <div class="text-center space-y-3">
-                        <div class="text-emerald-600 text-4xl"><i class="fa-solid fa-receipt"></i></div>
-                        <h3 class="font-extrabold text-slate-900 text-lg">법정 기부금 세액 절감 영수증</h3>
-                        <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl text-left text-xs space-y-2.5 max-h-64 overflow-y-auto">
-                            <span class="block font-black text-slate-800 border-b pb-1">■ 전사 법정 영수증 이력 (${files.length} 건)</span>
-                            ${fileListHTML}
-                        </div>
-                    </div>
-                `;
+                renderList(files, 'text-emerald-600 <i class="fa-solid fa-receipt"></i>', 'bg-emerald-600 hover:bg-emerald-700', '법정 기부금 세액 절감 영수증', '지정기부금 단체를 통해 발행되어 공공 회계 처리에 활용된 증빙입니다.');
             } else if (docType === 'carbon') {
                 const files = await getEvidenceList('_CER');
-                let fileListHTML = files.length === 0 ? 
-                    `<div class="text-slate-400 text-xs py-4 text-center">등록 보관된 실시간 탄소 확인서가 존재하지 않습니다.</div>` :
-                    files.map(f => `
-                        <div class="flex items-center justify-between p-2 bg-white rounded border border-slate-200">
-                            <span class="text-xs font-semibold text-slate-700 truncate max-w-[280px]">${f.name}</span>
-                            <a href="${SUPABASE_URL}/storage/v1/object/public/DONATE_IMG/${f.name}" target="_blank" class="text-xs bg-green-600 hover:bg-green-700 text-white font-bold py-1 px-2.5 rounded">
-                                <i class="fa-solid fa-cloud-arrow-down mr-1"></i> 증서 보기
-                            </a>
-                        </div>
-                    `).join('');
-
-                content.innerHTML = `
-                    <div class="text-center space-y-3">
-                        <div class="text-green-600 text-4xl"><i class="fa-solid fa-leaf"></i></div>
-                        <h3 class="font-extrabold text-slate-900 text-lg">이산화탄소($CO_2$) 환경 확인서</h3>
-                        <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl text-left text-xs space-y-2.5 max-h-64 overflow-y-auto">
-                            <span class="block font-black text-slate-800 border-b pb-1">■ 온실가스 저감 인증 이력 (${files.length} 건)</span>
-                            ${fileListHTML}
-                        </div>
-                    </div>
-                `;
+                renderList(files, 'text-green-600 <i class="fa-solid fa-leaf"></i>', 'bg-green-600 hover:bg-green-700', '이산화탄소 자원순환 환경 확인서', '얻어진 탄소 배출 저감 인증 실적을 확인합니다.');
             }
         }
 

@@ -900,7 +900,10 @@
                     if (row.sub_date) trackingDict[row.job_id].dates.sub = row.sub_date;
                     if (row.get_date) trackingDict[row.job_id].dates.get = row.get_date;
                     if (row.arr_date) trackingDict[row.job_id].dates.arr = row.arr_date;
-                    if (row.des_date) trackingDict[row.job_id].dates.des = row.des_date;
+                    
+                    // DB Not-Null 에러 방지를 위해 넣은 더미값(1900년도)인 경우 null로 취급하여 파쇄증빙 대기 상태 유지
+                    if (row.des_date && !row.des_date.startsWith('1900')) trackingDict[row.job_id].dates.des = row.des_date;
+                    
                     if (row.don_date) trackingDict[row.job_id].dates.don = row.don_date;
                     if (row.cer_date) trackingDict[row.job_id].dates.cer = row.cer_date;
                 });
@@ -1497,16 +1500,22 @@
                 content.innerHTML = `
                     <div class="space-y-4">
                         <h3 class="text-lg font-bold text-slate-900"><i class="fa-solid fa-file-shield text-purple-600 mr-1"></i> 보안 파쇄 증빙 등록 (DES_STS)</h3>
-                        <p class="text-xs text-slate-500">저장장치 천공 처리가 완료된 증명서 및 사진을 업로드합니다.</p>
+                        <p class="text-xs text-slate-500">저장장치 천공 처리가 완료된 증명서(또는 사진) 두 부를 업로드합니다.</p>
                         <div class="space-y-3 bg-slate-50 p-4 rounded-xl text-xs border">
                             <div><strong>자산 정보:</strong> ${d.factory} / <br><span class="text-emerald-600 font-bold">${itemsText}</span></div>
                             <div class="pt-2 border-t mt-2">
                                 <label class="block font-bold mb-1">실제 파쇄 일자 (des_date)</label>
                                 <input type="date" id="form-des-date" value="${today}" class="w-full p-2 border rounded">
                             </div>
+                            <!-- 천공확인서 파일 1 -->
                             <div class="pt-2">
-                                <label class="block font-bold mb-1 text-slate-700">천공 확인서 파일 첨부 (파일명: ${jobId}_DES.[확장자]) <span class="text-red-500">*</span></label>
-                                <input type="file" id="form-file-shred" class="w-full p-2 border bg-white rounded cursor-pointer" accept="image/*,application/pdf">
+                                <label class="block font-bold mb-1 text-slate-700">1. 천공 확인서 첨부 (파일명: ${jobId}_DES1.[확장자]) <span class="text-red-500">*</span></label>
+                                <input type="file" id="form-file-shred-1" class="w-full p-2 border bg-white rounded cursor-pointer" accept="image/*,application/pdf">
+                            </div>
+                            <!-- 천공처리확인서 파일 2 -->
+                            <div class="pt-2">
+                                <label class="block font-bold mb-1 text-slate-700">2. 천공 처리(사진) 첨부 (파일명: ${jobId}_DES2.[확장자]) <span class="text-red-500">*</span></label>
+                                <input type="file" id="form-file-shred-2" class="w-full p-2 border bg-white rounded cursor-pointer" accept="image/*,application/pdf">
                             </div>
                         </div>
                         <button onclick="commitStageUpgrade('${jobId}', 4.5)" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 rounded-lg text-sm">보안 파쇄 완료 승인</button>
@@ -1630,48 +1639,58 @@
 
                     const { error } = await supabaseClient.from('GET_STS').insert(insertData);
                     if (error) throw error;
-                    alertModal("수거 계획 확정 완료", "인계인수서 업로드 및 실물 수거 지정 단계(GET_STS)로 수량이 업데이트 되었습니다.");
-                    ocrUpdatedItems = null;
+                    alertModal("수거 계획/수량 확정 완료", "최종 실물 수거 지정 단계(GET_STS)로 이관 및 수량이 업데이트 되었습니다.");
+                    ocrUpdatedItems = null; // reset
 
                 } else if (targetStage === 4) {
                     const arrDate = document.getElementById('form-arr-date').value;
                     
-                    // DES_STS의 Not-Null 제약 위반 방지: 초기에는 임시로 arrDate를 할당. (나중에 4.5단계에서 올바른 파쇄일자로 업데이트됨)
+                    // DES_STS 테이블의 Not-Null 제약 위반을 피하기 위해 임시 더미 날짜 삽입
+                    const placeholderDate = new Date("1900-01-01T00:00:00Z").toISOString();
+                    
                     const jobRows = db_GET.filter(x => x.job_id === jobId);
                     const insertData = jobRows.map(row => ({
                         factory: row.factory, type: row.type, qty: row.qty,
                         des_flag: row.des_flag, rep_flag: row.rep_flag,
-                        arr_date: arrDate, des_date: arrDate, job_id: jobId // temporary placeholder for des_date
+                        arr_date: arrDate, des_date: placeholderDate, job_id: jobId 
                     }));
                     
                     const { error: insertError } = await supabaseClient.from('DES_STS').insert(insertData);
                     if (insertError) throw insertError;
                     
-                    // 하지만 UI상으로는 arrDate만 있는 것처럼 보이기 위해 des_date를 null로 가상 기록 (로컬에서만)
+                    // 로컬 미러링 업데이트
                     db_DES.push(...insertData.map(item => ({...item, des_date: null}))); 
                     
                     alertModal("수거 입고 완료", "자산 수거가 완료되어 증빙 및 파쇄 란(DES_STS)으로 이동하였습니다.");
 
                 } else if (targetStage === 4.5) {
                     const desDate = document.getElementById('form-des-date').value;
-                    const fileInput = document.getElementById('form-file-shred');
+                    const fileInput1 = document.getElementById('form-file-shred-1');
+                    const fileInput2 = document.getElementById('form-file-shred-2');
 
-                    if (!fileInput.files || fileInput.files.length === 0) {
-                        return alertModal("보안 파쇄 경고", "천공 확인서 증빙 이미지를 첨부해 주십시오.");
+                    if (!fileInput1.files || fileInput1.files.length === 0 || !fileInput2.files || fileInput2.files.length === 0) {
+                        return alertModal("보안 파쇄 경고", "천공 확인서와 천공 처리 확인서를 모두 첨부해 주십시오.");
                     }
 
-                    const file = fileInput.files[0];
-                    const extension = file.name.split('.').pop();
-                    const filePath = `${jobId}_DES.${extension}`;
+                    // 파일 1 업로드
+                    const file1 = fileInput1.files[0];
+                    const ext1 = file1.name.split('.').pop();
+                    const filePath1 = `${jobId}_DES1.${ext1}`;
+                    const { error: uploadError1 } = await supabaseClient.storage.from('DONATE_IMG').upload(filePath1, file1, { upsert: true });
+                    if (uploadError1) throw uploadError1;
 
-                    const { error: uploadError } = await supabaseClient.storage.from('DONATE_IMG').upload(filePath, file, { upsert: true });
-                    if (uploadError) throw uploadError;
+                    // 파일 2 업로드
+                    const file2 = fileInput2.files[0];
+                    const ext2 = file2.name.split('.').pop();
+                    const filePath2 = `${jobId}_DES2.${ext2}`;
+                    const { error: uploadError2 } = await supabaseClient.storage.from('DONATE_IMG').upload(filePath2, file2, { upsert: true });
+                    if (uploadError2) throw uploadError2;
 
                     // 실제 파쇄 일자로 업데이트
                     const safeDesDate = new Date(desDate).toISOString(); 
                     const { error: updateError } = await supabaseClient.from('DES_STS').update({ des_date: safeDesDate }).eq('job_id', jobId);
                     if (updateError) throw updateError;
-                    alertModal("보안 파쇄 승인 완료", "물리적 디스크 파쇄(DES_STS) 완료 및 증빙서 업로드가 완결되었습니다.");
+                    alertModal("보안 파쇄 승인 완료", "물리적 디스크 파쇄(DES_STS) 두 건의 증빙서 업로드가 완결되었습니다.");
 
                 } else if (targetStage === 5) {
                     const donDate = document.getElementById('form-don-date').value;

@@ -1,0 +1,1861 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NVH 그룹 RE Project 전사 통합 관리 시스템</title>
+    <!-- Tailwind CSS & FontAwesome for Premium Icons -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Supabase JS Client library -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap');
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+            background-color: #f1f5f9;
+        }
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Global Top Navigation Bar -->
+    <nav class="bg-slate-900 text-white shadow-xl sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-emerald-500 text-slate-900 p-2 rounded-lg font-bold text-lg">
+                    <i class="fa-solid fa-recycle"></i>
+                </div>
+                <div>
+                    <span class="font-extrabold text-sm md:text-lg tracking-tight block">NVH RE: Project System</span>
+                    <span class="text-[10px] text-emerald-400 block -mt-1 font-medium">Supabase 연동 데이터 트래커</span>
+                </div>
+            </div>
+            
+            <div class="hidden lg:flex items-center space-x-6 text-sm font-medium">
+                <!-- Navigation Links with View Toggle Logic -->
+                <button onclick="toggleView('dashboard')" id="nav-btn-dashboard" class="text-emerald-400 font-bold transition-colors border-b-2 border-emerald-400 pb-1">종합 대시보드</button>
+                <button onclick="toggleView('history')" id="nav-btn-history" class="hover:text-emerald-400 text-slate-300 transition-colors pb-1 border-b-2 border-transparent hover:border-emerald-400/50">기부 상세 이력</button>
+                <button onclick="toggleView('analytics')" id="nav-btn-analytics" class="hover:text-emerald-400 text-slate-300 transition-colors pb-1 border-b-2 border-transparent hover:border-emerald-400/50">통합 데이터 시각화</button>
+            </div>
+
+            <div class="flex items-center space-x-3">
+                <div id="user-profile-badge" class="hidden items-center space-x-2 bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span id="user-badge-name" class="text-xs font-bold text-slate-200">사용자</span>
+                    <span id="user-badge-role" class="text-[9px] bg-indigo-600 text-white px-1.5 py-0.5 rounded font-black">USER</span>
+                    <button onclick="handleLogout()" class="text-slate-400 hover:text-red-400 text-xs pl-2 border-l border-slate-700 ml-1">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                    </button>
+                </div>
+                <div class="text-xs bg-emerald-950 text-emerald-300 px-3 py-1.5 rounded-full border border-emerald-800" id="status-server">
+                    <i class="fa-solid fa-link mr-1"></i> 데이터 연동 중
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Login Area Overlay (If not authenticated) -->
+    <div id="login-overlay" class="fixed inset-0 bg-slate-900/90 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-8 shadow-2xl border border-slate-200">
+            <div class="text-center space-y-2 mb-6">
+                <div class="inline-block bg-emerald-100 text-emerald-700 p-4 rounded-full text-3xl">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <h2 class="text-2xl font-black text-slate-900">NVH 그룹 RE: Project</h2>
+                <p class="text-xs text-slate-500">통합 불용자산 폐기 및 기부 관리 시스템 로그인</p>
+            </div>
+
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">아이디 (ID)</label>
+                    <input type="text" id="login-id" class="w-full p-3 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" placeholder="ID를 입력하세요" required>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">비밀번호 (PW)</label>
+                    <input type="password" id="login-pw" class="w-full p-3 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" placeholder="••••••••" required>
+                </div>
+                <div id="login-error-msg" class="text-xs text-red-500 font-semibold hidden text-center">
+                    <i class="fa-solid fa-triangle-exclamation mr-1"></i> 아이디 또는 비밀번호가 올바르지 않습니다.
+                </div>
+                <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold py-3 rounded-lg transition-all shadow-md">
+                    보안 로그인 <i class="fa-solid fa-arrow-right ml-1"></i>
+                </button>
+            </form>
+            <div class="mt-6 pt-4 border-t text-center text-3xs text-slate-400">
+                본 시스템은 그룹사 내부 인가 담당자 전용입니다. 권한 외 도용 및 무단 접근은 정보통신망법에 의거하여 강력히 규제됩니다.
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Container (Only interactive after Login) -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 opacity-40 pointer-events-none" id="main-dashboard-container">
+        
+        <!-- DASHBOARD VIEW -->
+        <div id="dashboard-view" class="space-y-8 block">
+            
+            <!-- Welcome & Fast Info Section -->
+            <header class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl shadow-xl text-white p-6 md:p-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+                <div class="space-y-2 max-w-2xl">
+                    <div class="inline-block bg-emerald-500/20 text-emerald-300 text-xs font-semibold px-3 py-1 rounded-full border border-emerald-500/30">
+                        NVH Group ESG & CSR Initiative
+                    </div>
+                    <h1 class="text-2xl md:text-3xl font-black tracking-tight">
+                        NVH RE:Cycle, RE:Connect <span class="text-emerald-400" id="role-text">자산 순환 시스템</span>
+                    </h1>
+                    <p class="text-slate-300 text-sm md:text-base">
+                        단순 폐기 처분되던 전사 16개 사업장의 노후 전산장비를 리스트업하고 수거·재자원화 일정을 투명하게 조율하여, 안전한 데이터 영구 파쇄와 사회취약계층 기부 성과를 한눈에 증빙합니다.
+                    </p>
+                </div>
+                <div class="flex flex-wrap gap-3">
+                    <div class="bg-white/10 backdrop-blur-md border border-white/10 px-4 py-3 rounded-xl text-center">
+                        <span class="block text-xs text-slate-400 uppercase tracking-wider font-semibold">총 사업장 거점</span>
+                        <span class="text-2xl font-black text-emerald-400">16 <span class="text-xs text-white">개소</span></span>
+                    </div>
+                    <div class="bg-white/10 backdrop-blur-md border border-white/10 px-4 py-3 rounded-xl text-center">
+                        <span class="block text-xs text-slate-400 uppercase tracking-wider font-semibold">목표 탄소 저감</span>
+                        <span class="text-2xl font-black text-emerald-400">4,500 <span class="text-xs text-white">kg</span></span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- KPI Executive Cards Grid -->
+            <section id="dashboard-overview" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200/80 flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-semibold text-slate-500">기부 등록 총량</p>
+                        <h3 class="text-3xl font-black text-slate-900 mt-1" id="stat-total-qty">0 대</h3>
+                        <p class="text-xs text-emerald-600 font-medium mt-1"><i class="fa-solid fa-arrow-trend-up"></i> 실시간 데이터 집계</p>
+                    </div>
+                    <div class="bg-blue-50 text-blue-600 p-4 rounded-xl text-2xl">
+                        <i class="fa-solid fa-desktop"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200/80 flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-semibold text-slate-500">누적 예상 기부 가치</p>
+                        <h3 class="text-3xl font-black text-slate-900 mt-1" id="stat-total-value">0 원</h3>
+                        <p class="text-xs text-slate-400 mt-1">기부금 가액 한도 포함</p>
+                    </div>
+                    <div class="bg-emerald-50 text-emerald-600 p-4 rounded-xl text-2xl">
+                        <i class="fa-solid fa-hand-holding-heart"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200/80 flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-semibold text-slate-500">탄소 배출 절감량</p>
+                        <h3 class="text-3xl font-black text-slate-900 mt-1" id="stat-carbon-saved">0 kg</h3>
+                        <p class="text-xs text-emerald-600 font-medium mt-1"><i class="fa-solid fa-leaf"></i> 소나무 대체 효과 자동 환산</p>
+                    </div>
+                    <div class="bg-green-50 text-green-600 p-4 rounded-xl text-2xl">
+                        <i class="fa-solid fa-seedling"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200/80 flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-semibold text-slate-500">보안 파쇄 완료율</p>
+                        <h3 class="text-3xl font-black text-slate-900 mt-1" id="stat-security-rate">0.0 %</h3>
+                        <p class="text-xs text-indigo-600 font-medium mt-1"><i class="fa-solid fa-shield-halved"></i> 영구 하드 디스크 천공</p>
+                    </div>
+                    <div class="bg-indigo-50 text-indigo-600 p-4 rounded-xl text-2xl">
+                        <i class="fa-solid fa-lock"></i>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Main Workspace: Interactive Business Map & Registration Grid -->
+            <section class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                
+                <!-- Left Side: NVH 전국 사업장 및 불용자산 신청 폼 (5 cols) -->
+                <div id="registration-section" class="lg:col-span-5 space-y-6">
+                    
+                    <!-- Registration Box -->
+                    <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-6">
+                        <div class="flex items-center justify-between border-b pb-4 mb-4">
+                            <div class="flex items-center gap-2">
+                                <span class="text-emerald-500 text-xl"><i class="fa-solid fa-pen-to-square"></i></span>
+                                <h2 class="text-lg font-bold text-slate-900">사업장별 불용 전산장비 신청</h2>
+                            </div>
+                            <span class="text-xs text-indigo-600 font-semibold bg-indigo-50 px-2 py-1 rounded">정부 준수 프로세스</span>
+                        </div>
+
+                        <form id="asset-reg-form" class="space-y-4">
+                            <!-- Select Plant Office -->
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-1">대상 사업장 거점 선택 <span class="text-red-500">*</span></label>
+                                <select id="reg-location" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" required>
+                                    <option value="" disabled selected>거점을 선택하세요</option>
+                                    <optgroup label="본사 및 R&BD 센터 (5)">
+                                        <option value="GH신소재 포천 R&BD">GH신소재 포천 R&BD 센터</option>
+                                        <option value="엔브이에이치코리아 R&BD">엔브이에이치코리아 R&BD 센터</option>
+                                        <option value="엔티엠 WTC R&BD">엔티엠 WTC R&BD 센터</option>
+                                        <option value="엔브이에이치플로어시스템 R&BD">엔브이에이치플로어시스템 R&BD 센터</option>
+                                        <option value="GH신소재 R&BD">GH신소재 R&BD 센터</option>
+                                    </optgroup>
+                                    <optgroup label="디자인 센터 (1)">
+                                        <option value="브이피케이 DESIGN">브이피케이 DESIGN CENTER</option>
+                                    </optgroup>
+                                    <optgroup label="생산 공장 (10)">
+                                        <option value="GH신소재 포천 공장">GH신소재 포천 공장</option>
+                                        <option value="엔브이에이치오버헤드 아산">엔브이에이치오버헤드시스템 아산 공장</option>
+                                        <option value="엔티엠 공장">엔티엠 공장</option>
+                                        <option value="엔브이에이치플로어 구미">엔브이에이치플로어시스템 구미 공장</option>
+                                        <option value="GH신소재 구미">GH신소재 구미 공장</option>
+                                        <option value="엔브이에이치코리아 경주">엔브이에이치코리아 경주 공장</option>
+                                        <option value="엔브이에이치플로어 경주">엔브이에이치플로어시스템 경주 공장</option>
+                                        <option value="엔브이에이치오버헤드 울산">엔브이에이치오버헤드시스템 울산 공장</option>
+                                        <option value="엔브이에이치코리아 울산">엔브이에이치코리아 울산(전동화공장)</option>
+                                        <option value="엔브이에이치오버헤드 광주">엔브이에이치오버헤드시스템 광주 공장</option>
+                                    </optgroup>
+                                </select>
+                            </div>
+
+                           <!-- Asset Category & Qty (다중 아이템 신청 기능) -->
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-2">신청 품목 및 수량 (대/개) <span class="text-red-500">*</span></label>
+                                <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+                                    <div class="bg-slate-50 border p-2 rounded-lg">
+                                        <label class="text-xs font-semibold text-slate-600 block">데스크탑 (PC)</label>
+                                        <input type="number" id="qty-desktop" min="0" value="0" class="w-full p-1.5 mt-1 border rounded text-right text-sm font-bold">
+                                    </div>
+                                    <div class="bg-slate-50 border p-2 rounded-lg">
+                                        <label class="text-xs font-semibold text-slate-600 block">모니터</label>
+                                        <input type="number" id="qty-monitor" min="0" value="0" class="w-full p-1.5 mt-1 border rounded text-right text-sm font-bold">
+                                    </div>
+                                    <div class="bg-slate-50 border p-2 rounded-lg">
+                                        <label class="text-xs font-semibold text-slate-600 block">노트북</label>
+                                        <input type="number" id="qty-laptop" min="0" value="0" class="w-full p-1.5 mt-1 border rounded text-right text-sm font-bold">
+                                    </div>
+                                    <div class="bg-slate-50 border p-2 rounded-lg">
+                                        <label class="text-xs font-semibold text-slate-600 block">키보드/마우스</label>
+                                        <input type="number" id="qty-periph" min="0" value="0" class="w-full p-1.5 mt-1 border rounded text-right text-sm font-bold">
+                                    </div>
+                                    <div class="bg-slate-50 border p-2 rounded-lg">
+                                        <label class="text-xs font-semibold text-slate-600 block">프린터</label>
+                                        <input type="number" id="qty-printer" min="0" value="0" class="w-full p-1.5 mt-1 border rounded text-right text-sm font-bold">
+                                    </div>
+                                    <div class="bg-slate-50 border p-2 rounded-lg">
+                                        <label class="text-xs font-semibold text-slate-600 block">서버/기타</label>
+                                        <input type="number" id="qty-server" min="0" value="0" class="w-full p-1.5 mt-1 border rounded text-right text-sm font-bold">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Option Settings (Storage media treatment) -->
+                            <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2">
+                                <span class="block text-xs font-bold text-slate-500 uppercase tracking-wider">안전 정보보안 옵션 설정</span>
+                                <div class="flex items-center gap-4">
+                                    <label class="flex items-center text-xs text-slate-700 font-medium cursor-pointer">
+                                        <input type="checkbox" id="reg-sec-destroy" checked class="mr-2 rounded text-emerald-500 focus:ring-emerald-500 h-4 w-4">
+                                        저장장치 물리 파쇄(천공) 희망
+                                    </label>
+                                    <label class="flex items-center text-xs text-slate-700 font-medium cursor-pointer">
+                                        <input type="checkbox" id="reg-donation-receipt" checked class="mr-2 rounded text-emerald-500 focus:ring-emerald-500 h-4 w-4">
+                                        기부 영수증 청구
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Submit Button -->
+                            <button type="submit" id="btn-submit-reg" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3 px-4 rounded-xl shadow-md transition-all flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-cloud-arrow-up"></i> 불용 전산 자산 기부신청 등록
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Visual Information: 5 R&BD / 1 Design / 10 Plants -->
+                    <div class="bg-slate-900 text-slate-200 rounded-2xl p-5 shadow-lg border border-slate-800 space-y-4">
+                        <h3 class="text-white font-bold text-base flex items-center gap-2"><i class="fa-solid fa-map-location-dot text-emerald-400"></i> NVH 전사 사업장 거점 구성</h3>
+                        <div class="grid grid-cols-3 gap-2 text-center text-xs">
+                            <div class="bg-slate-800 p-2.5 rounded-lg border border-slate-700/60">
+                                <span class="block text-emerald-400 font-black text-lg">5</span>
+                                <span class="text-slate-400 font-medium">R&BD Centers</span>
+                            </div>
+                            <div class="bg-slate-800 p-2.5 rounded-lg border border-slate-700/60">
+                                <span class="block text-emerald-400 font-black text-lg">1</span>
+                                <span class="text-slate-400 font-medium">Design Center</span>
+                            </div>
+                            <div class="bg-slate-800 p-2.5 rounded-lg border border-slate-700/60">
+                                <span class="block text-emerald-400 font-black text-lg">10</span>
+                                <span class="text-slate-400 font-medium">Production Plants</span>
+                            </div>
+                        </div>
+                        <!-- Quick Search / Filter Status by Plant -->
+                        <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1 text-xs" id="plant-quick-list">
+                            <!-- Dynamically populated with locations and current queue assets -->
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Right Side: Live Project Flow & Value Visualization Dashboard (7 cols) -->
+                <div class="lg:col-span-7 space-y-6">
+                    
+                    <!-- Step Guidance & Value Report Graphs -->
+                    <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-6">
+                        <h2 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2"><i class="fa-solid fa-chart-pie text-emerald-500"></i> 전사 기부 가치 & 탄소 절감 정량적 효과</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            
+                            <!-- Financial Benefit Breakdown Chart -->
+                            <div class="flex flex-col items-center">
+                                <span class="text-xs font-bold text-slate-500 mb-3 text-center">재무적 효율 효과 (세액 공제 & 폐기 절감액)</span>
+                                <div class="w-full h-48 relative">
+                                    <canvas id="chart-financial"></canvas>
+                                </div>
+                            </div>
+
+                            <!-- Carbon Savings Chart -->
+                            <div class="flex flex-col items-center">
+                                <span class="text-xs font-bold text-slate-500 mb-3 text-center">장비군별 이산화탄소 ($CO_2$) 저감 총량 (kg)</span>
+                                <div class="w-full h-48 relative">
+                                    <canvas id="chart-carbon"></canvas>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- Live Kanban Progress System (수거 현황 트래킹) -->
+                    <div id="tracking-section" class="bg-white rounded-2xl shadow-md border border-slate-200 p-6 space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-4">
+                            <div>
+                                <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                                    <i class="fa-solid fa-truck-ramp-box text-emerald-500"></i> 
+                                    실시간 수거 파이프라인 트래커
+                                </h2>
+                                <p class="text-xs text-slate-500 mt-0.5">신청된 전사 불용 자산의 위치별 수거 및 기부 절차를 실시간으로 모니터링합니다.</p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs text-slate-600 font-medium">필터:</span>
+                                <select id="filter-kanban" class="text-xs bg-slate-50 border border-slate-300 rounded p-1.5 font-bold focus:outline-none">
+                                    <option value="ALL">전체 사업장</option>
+                                    <option value="R&BD">R&BD 센터만</option>
+                                    <option value="PLANT">생산 공장만</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Kanban Grid Boards -->
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            
+                            <!-- Col 1: 등록/신청완료 (PRO_STS) -->
+                            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/60">
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="font-extrabold text-xs text-slate-700 flex items-center gap-1.5">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block"></span>
+                                        1. 기부 신청
+                                    </span>
+                                    <span id="count-step-1" class="bg-blue-100 text-blue-700 font-bold text-2xs px-2 py-0.5 rounded-full">0</span>
+                                </div>
+                                <div class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1" id="kanban-stage-1">
+                                    <!-- Cards injected here -->
+                                </div>
+                            </div>
+
+                            <!-- Col 2: 일정협의/조율 (PLN_STS) -->
+                            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/60">
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="font-extrabold text-xs text-slate-700 flex items-center gap-1.5">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-yellow-500 inline-block"></span>
+                                        2. 일정 조율
+                                    </span>
+                                    <span id="count-step-2" class="bg-yellow-100 text-yellow-700 font-bold text-2xs px-2 py-0.5 rounded-full">0</span>
+                                </div>
+                                <div class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1" id="kanban-stage-2">
+                                    <!-- Cards injected here -->
+                                </div>
+                            </div>
+
+                            <!-- Col 3: 수거/파쇄수행 (GET_STS) -->
+                            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/60">
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="font-extrabold text-xs text-slate-700 flex items-center gap-1.5">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 inline-block"></span>
+                                        3. 수거 계획
+                                    </span>
+                                    <span id="count-step-3" class="bg-indigo-100 text-indigo-700 font-bold text-2xs px-2 py-0.5 rounded-full">0</span>
+                                </div>
+                                <div class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1" id="kanban-stage-3">
+                                    <!-- Cards injected here -->
+                                </div>
+                            </div>
+
+                            <!-- Col 4: 증빙/기부 완료 (DES_STS & DON_STS & CER_STS) -->
+                            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/60">
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="font-extrabold text-xs text-slate-700 flex items-center gap-1.5">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+                                        4. 처리 및 증빙
+                                    </span>
+                                    <span id="count-step-4" class="bg-emerald-100 text-emerald-700 font-bold text-2xs px-2 py-0.5 rounded-full">0</span>
+                                </div>
+                                <div class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1" id="kanban-stage-4">
+                                    <!-- Cards injected here -->
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+            <!-- Dynamic Security Proof & ESG Archive Section -->
+            <section id="security-section" class="bg-white rounded-2xl shadow-md border border-slate-200 p-6 space-y-6">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b pb-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-file-shield text-indigo-600"></i>
+                            정보기술부서(ICT) 보안 파쇄 증빙 및 ESG 아카이브
+                        </h2>
+                        <p class="text-sm text-slate-500 mt-0.5">외부 보안 유출 원천 방지를 목적으로 천공 확인서 및 기부금 법인세 감면 영수증을 즉시 확인합니다.</p>
+                    </div>
+                    <div class="bg-indigo-50 text-indigo-800 text-xs font-bold px-3 py-1.5 rounded-lg border border-indigo-100">
+                        <i class="fa-solid fa-gavel mr-1"></i> 순환경제사회 전환 촉진법 의무 부합
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <!-- Takeover & Security Pledge Card (New) -->
+                    <div class="border border-slate-200 rounded-xl p-5 bg-slate-50 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-xs font-black text-blue-600 bg-blue-50 px-2.5 py-1 rounded">인계 및 보안</span>
+                                <span class="text-xs text-slate-400 font-medium">GET_STS 연동</span>
+                            </div>
+                            <h4 class="font-bold text-slate-900 text-base mb-1">인계인수서 및 보안서약서</h4>
+                            <p class="text-xs text-slate-500 leading-relaxed mb-4">
+                                현장에서 자산을 인수하며 작성된 인계인수서와 데이터 유출 방지 보안서약서를 안전하게 보관합니다.
+                            </p>
+                        </div>
+                        <div class="pt-3 border-t border-slate-200/80 space-y-2">
+                            <div class="flex justify-between text-xs font-medium">
+                                <span class="text-slate-500">누적 수거 완료 건수</span>
+                                <span class="text-slate-900 font-bold" id="archive-takeover-count">0 건</span>
+                            </div>
+                            <button onclick="openMockProof('takeover')" class="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs py-2 rounded-lg font-bold transition-all">
+                                <i class="fa-solid fa-file-signature mr-1"></i> 인계/보안서약서 조회
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Hard Drive Physical Destruction Report Card -->
+                    <div class="border border-slate-200 rounded-xl p-5 bg-slate-50 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-xs font-black text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded">정보기술 보안</span>
+                                <span class="text-xs text-slate-400 font-medium">DES_STS 연동</span>
+                            </div>
+                            <h4 class="font-bold text-slate-900 text-base mb-1">하드디스크 물리적 파쇄(천공) 관리</h4>
+                            <p class="text-xs text-slate-500 leading-relaxed mb-4">
+                                기부에 포함된 모든 저장장치(SSD/HDD)는 사내 정보유출 방지를 위해 전용 파쇄 장비를 통해 완벽한 관통형 천공을 거칩니다.
+                            </p>
+                        </div>
+                        <div class="pt-3 border-t border-slate-200/80 space-y-2">
+                            <div class="flex justify-between text-xs font-medium">
+                                <span class="text-slate-500">누적 물리적 천공수</span>
+                                <span class="text-slate-900 font-bold" id="archive-shred-count">0 EA</span>
+                            </div>
+                            <button onclick="openMockProof('shred')" class="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs py-2 rounded-lg font-bold transition-all">
+                                <i class="fa-solid fa-image-portrait mr-1"></i> 천공/파쇄 증명 아카이브 조회
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Donation Receipt Tax Deduction Card -->
+                    <div class="border border-slate-200 rounded-xl p-5 bg-slate-50 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-xs font-black text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded">법정 기부 영수증</span>
+                                <span class="text-xs text-slate-400 font-medium">DON_STS 연동</span>
+                            </div>
+                            <h4 class="font-bold text-slate-900 text-base mb-1">법인세 손금산입 기부영수증</h4>
+                            <p class="text-xs text-slate-500 leading-relaxed mb-4">
+                                지정 단체를 활용한 정식 감정평가를 거쳐 발급된 기부영수증입니다. 전액 법인 영수증 처리를 통해 재무 효율 가치를 극대화합니다.
+                            </p>
+                        </div>
+                        <div class="pt-3 border-t border-slate-200/80 space-y-2">
+                            <div class="flex justify-between text-xs font-medium">
+                                <span class="text-slate-500">인정 감정금액 합계</span>
+                                <span class="text-slate-900 font-bold" id="archive-donation-receipt">₩ 0</span>
+                            </div>
+                            <button onclick="openMockProof('receipt')" class="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs py-2 rounded-lg font-bold transition-all">
+                                <i class="fa-solid fa-receipt mr-1"></i> 전사 통합 영수증 다운로드
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Climate Eco Certificate Card -->
+                    <div class="border border-slate-200 rounded-xl p-5 bg-slate-50 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-xs font-black text-green-600 bg-green-50 px-2.5 py-1 rounded">ESG 탄소공시</span>
+                                <span class="text-xs text-slate-400 font-medium">CER_STS 연동</span>
+                            </div>
+                            <h4 class="font-bold text-slate-900 text-base mb-1">탄소 저감 & 자원순환 확인서</h4>
+                            <p class="text-xs text-slate-500 leading-relaxed mb-4">
+                                폐기물 최소화를 통해 예방된 기후 기여도를 환산합니다. 연말 ESG 성과 보고서 공시 데이터로 정식 채택 가능합니다.
+                            </p>
+                        </div>
+                        <div class="pt-3 border-t border-slate-200/80 space-y-2">
+                            <div class="flex justify-between text-xs font-medium">
+                                <span class="text-slate-500">이산화탄소 절감 총량</span>
+                                <span class="text-slate-900 font-bold text-green-600" id="archive-carbon-tons">0.00 Tons</span>
+                            </div>
+                            <button onclick="openMockProof('carbon')" class="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs py-2 rounded-lg font-bold transition-all">
+                                <i class="fa-solid fa-file-pdf mr-1"></i> 탄소 절감 확인서 조회
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- DETAILED HISTORY VIEW (Hidden by default) -->
+        <div id="history-view" class="hidden space-y-6">
+            <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-6">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b pb-4 mb-6 gap-4">
+                    <div>
+                        <h2 class="text-2xl font-black text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-clock-rotate-left text-indigo-600"></i> 전사 기부 상세 이력 트래킹
+                        </h2>
+                        <p class="text-sm text-slate-500 mt-1">사업장별 고유 Job ID를 기준으로 전체 프로세스의 이력과 상세 수거 내역을 추적합니다.<br/><span class="text-emerald-600 font-semibold"><i class="fa-solid fa-circle-info mt-1"></i> 수거완료(입고) 시점부터는 양여물품인계인수서(OCR)를 통해 확정된 실 수량으로 자산 세부 내역이 자동 업데이트 됩니다.</span></p>
+                    </div>
+                    
+                    <div class="flex flex-wrap items-center gap-3">
+                        <select id="history-factory-filter" class="text-sm p-2 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <option value="ALL">전체 사업장 (All Plants)</option>
+                            <!-- Options populated dynamically -->
+                        </select>
+                        <select id="history-status-filter" class="text-sm p-2 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <option value="ALL">모든 진행 상태 (All Status)</option>
+                            <option value="1">1. 기부 신청 대기</option>
+                            <option value="2">2. 일정 조율 중</option>
+                            <option value="3">3. 수거 계획 확정</option>
+                            <option value="4">4. 입고 및 파쇄 진행</option>
+                            <option value="5">5. 기부 영수증 발급</option>
+                            <option value="6">6. 탄소 인증 최종 완료</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-left text-sm whitespace-nowrap">
+                        <thead class="uppercase tracking-wider border-b-2 border-slate-800 bg-slate-50 text-slate-600 text-[11px] font-bold">
+                            <tr>
+                                <th scope="col" class="px-4 py-3">Job ID (기부번호)</th>
+                                <th scope="col" class="px-4 py-3">대상 사업장 거점</th>
+                                <th scope="col" class="px-4 py-3">자산 세부 내역</th>
+                                <th scope="col" class="px-4 py-3">현재 상태</th>
+                                <th scope="col" class="px-4 py-3">신청일자</th>
+                                <th scope="col" class="px-4 py-3">수거(입고)일자</th>
+                                <th scope="col" class="px-4 py-3">증빙/종결일자</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-table-body" class="divide-y divide-slate-200">
+                            <!-- Rows dynamically populated here -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div id="history-empty-state" class="hidden text-center py-12 text-slate-400 text-sm">
+                    <i class="fa-solid fa-folder-open text-4xl mb-3 text-slate-300 block"></i>
+                    조건에 일치하는 기부 이력이 존재하지 않습니다.
+                </div>
+            </div>
+        </div>
+
+        <!-- ANALYTICS VIEW (Hidden by default) -->
+        <div id="analytics-view" class="hidden space-y-6">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center border-b border-slate-300 pb-4 mb-4 gap-4">
+                <div>
+                    <h2 class="text-2xl font-black text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-line text-emerald-600"></i> 전사 데이터 통합 시각화 분석
+                    </h2>
+                    <p class="text-sm text-slate-500 mt-1">사업장별, 월별, 장비군별 기부 현황 및 전체 파이프라인 지표를 다각도로 분석합니다.</p>
+                </div>
+                <button onclick="renderAnalytics()" class="bg-white border border-slate-300 shadow-sm hover:bg-slate-50 text-slate-700 px-4 py-2 rounded-lg text-sm font-bold transition">
+                    <i class="fa-solid fa-rotate-right mr-1 text-emerald-600"></i> 차트 데이터 새로고침
+                </button>
+            </div>
+
+            <!-- Analytics Charts Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- 월별 기부 추이 차트 -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-slate-800 text-sm"><i class="fa-solid fa-calendar-days text-indigo-500 mr-1.5"></i> 월별 불용자산 수거 추이</h3>
+                        <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-1 rounded font-semibold">총량 기준 (대)</span>
+                    </div>
+                    <div class="w-full h-64 relative">
+                        <canvas id="chart-monthly-trend"></canvas>
+                    </div>
+                </div>
+
+                <!-- 사업장별 누적 기부량 순위 -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-slate-800 text-sm"><i class="fa-solid fa-building text-blue-500 mr-1.5"></i> 사업장별 누적 기부량 순위</h3>
+                        <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-1 rounded font-semibold">Top 10 거점</span>
+                    </div>
+                    <div class="w-full h-64 relative">
+                        <canvas id="chart-factory-rank"></canvas>
+                    </div>
+                </div>
+
+                <!-- 장비 카테고리 구성비 -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-slate-800 text-sm"><i class="fa-solid fa-shapes text-orange-500 mr-1.5"></i> 전사 기부 장비군 구성비</h3>
+                        <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-1 rounded font-semibold">비율 (%)</span>
+                    </div>
+                    <div class="w-full h-64 relative">
+                        <canvas id="chart-category-dist"></canvas>
+                    </div>
+                </div>
+
+                <!-- 파이프라인 단계별 분포 -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-slate-800 text-sm"><i class="fa-solid fa-filter text-emerald-500 mr-1.5"></i> 현재 파이프라인 체류 현황</h3>
+                        <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-1 rounded font-semibold">단계별 볼륨</span>
+                    </div>
+                    <div class="w-full h-64 relative">
+                        <canvas id="chart-stage-dist"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Modal Dialog System for Mock Proof Document Viewers & Step Upgrades -->
+    <div id="proof-modal" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl relative border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <button onclick="closeMockProof()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 text-lg">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div id="modal-content" class="space-y-4">
+                <!-- Injected via JavaScript dynamically -->
+            </div>
+            <div class="mt-6 flex justify-end gap-2" id="modal-footer-btns">
+                <button onclick="closeMockProof()" class="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm px-4 py-2 rounded-lg">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Page Footer -->
+    <footer class="bg-slate-900 text-slate-400 text-xs py-8 border-t border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-2">
+                <span class="text-emerald-500 font-bold text-sm">NVH GROUP ESG</span>
+                <span>|</span>
+                <span>정보 기술 및 환경 지속가능 센터</span>
+            </div>
+            <div>
+                &copy; 2026 NVH Group Corporation. Powered by Supabase Secure Database.
+            </div>
+        </div>
+    </footer>
+
+    <!-- Interactive Logic Script with Virtual Databases -->
+    <script>
+        // Supabase Initialization configurations
+        const SUPABASE_URL = "https://xtcoovvghttnwxwdttqa.supabase.co";
+        // User provided access keys
+        const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh0Y29vdnZnaHR0bnd4d2R0dHFhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjEzMDE3NzYsImV4cCI6MjA3Njg3Nzc3Nn0.Fmn9b1FoyklF5jw0oiLKp4JT1zRTY9iq9hiCog6HHpE"; 
+        
+        let supabaseClient = null;
+        try {
+            supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        } catch(e) {
+            console.error("Supabase 로딩 오류: ", e);
+        }
+
+        // Active Session variables
+        let currentUser = null; 
+
+        // Gemini API Configuration
+        const GEMINI_API_KEY = "AQ.Ab8RN6JIT2BNKRau9TJBIbNWQZZKEKbjCbcf-ACGHmw8rJa-3w";
+        const TARGET_MODEL = "gemini-3.1-flash-lite";
+        let ocrUpdatedItems = null; // OCR 결과 임시 저장소
+        
+        // Local mirrored database states
+        let db_PRO = [];
+        let db_PLN = [];
+        let db_GET = [];
+        let db_DES = [];
+        let db_DON = [];
+        let db_CER = [];
+
+        const APP_SPECS = {
+            "노트북": { unitValue: 50000, dispSaving: 15000, co2Saving: 18 },
+            "데스크탑": { unitValue: 30000, dispSaving: 15000, co2Saving: 22 },
+            "모니터": { unitValue: 5000, dispSaving: 5000, co2Saving: 10 },
+            "키보드/마우스": { unitValue: 1000, dispSaving: 1000, co2Saving: 1 },
+            "프린터": { unitValue: 10000, dispSaving: 5000, co2Saving: 15 },
+            "서버/기타": { unitValue: 120000, dispSaving: 25000, co2Saving: 45 }
+        };
+
+        const TAX_RATE = 0.20; 
+
+        // Chart.js Instances
+        let financialChart = null;
+        let carbonChart = null;
+        
+        // Analytics Chart Instances
+        let trendChart = null;
+        let factoryChart = null;
+        let categoryChart = null;
+        let stageChart = null;
+
+        // UI Initial Load
+        document.addEventListener('DOMContentLoaded', () => {
+            setupLoginHandler();
+        });
+
+        // Toggle View Logic (Dashboard vs History vs Analytics)
+        function toggleView(viewName) {
+            const views = ['dashboard', 'history', 'analytics'];
+            
+            views.forEach(v => {
+                const el = document.getElementById(v + '-view');
+                const btn = document.getElementById('nav-btn-' + v);
+                
+                if (v === viewName) {
+                    el.classList.remove('hidden');
+                    btn.classList.add('text-emerald-400', 'border-emerald-400');
+                    btn.classList.remove('text-slate-300', 'border-transparent');
+                } else {
+                    el.classList.add('hidden');
+                    btn.classList.remove('text-emerald-400', 'border-emerald-400');
+                    btn.classList.add('text-slate-300', 'border-transparent');
+                }
+            });
+
+            // 시각화 탭을 열었을 때 차트 렌더링 호출
+            if (viewName === 'analytics') {
+                renderAnalytics();
+            }
+        }
+
+        function setupLoginHandler() {
+            const form = document.getElementById('login-form');
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const inputId = document.getElementById('login-id').value.trim();
+                const inputPw = document.getElementById('login-pw').value.trim();
+                const errMsg = document.getElementById('login-error-msg');
+
+                errMsg.classList.add('hidden');
+
+                try {
+                    const { data, error } = await supabaseClient
+                        .from('MA_USER')
+                        .select('*')
+                        .eq('id', inputId)
+                        .eq('pw', inputPw);
+
+                    if (error) throw error;
+
+                    if (data && data.length > 0) {
+                        const user = data[0];
+                        currentUser = {
+                            id: user.id,
+                            name: user.name || user.id,
+                            role: user.cmf_1 || "USER"
+                        };
+                        onLoginSuccess();
+                    } else {
+                        errMsg.innerText = "아이디 또는 비밀번호가 올바르지 않습니다.";
+                        errMsg.classList.remove('hidden');
+                    }
+                } catch(err) {
+                    console.error(err);
+                    errMsg.innerText = "로그인 도중 에러가 발생했습니다.";
+                    errMsg.classList.remove('hidden');
+                }
+            });
+        }
+
+        async function onLoginSuccess() {
+            document.getElementById('login-overlay').classList.add('hidden');
+            const mainContainer = document.getElementById('main-dashboard-container');
+            mainContainer.classList.remove('opacity-40', 'pointer-events-none');
+
+            document.getElementById('user-profile-badge').classList.remove('hidden');
+            document.getElementById('user-profile-badge').classList.add('flex');
+            document.getElementById('user-badge-name').innerText = currentUser.name;
+            document.getElementById('user-badge-role').innerText = currentUser.role;
+
+            if (currentUser.role === 'ADMIN') {
+                document.getElementById('user-badge-role').className = "text-[9px] bg-red-600 text-white px-1.5 py-0.5 rounded font-black";
+                document.getElementById('role-text').innerText = "전사 순환 관리 콘솔 [ADMIN]";
+            } else {
+                document.getElementById('user-badge-role').className = "text-[9px] bg-indigo-600 text-white px-1.5 py-0.5 rounded font-black";
+                document.getElementById('role-text').innerText = "자산 순환 시스템 [조회/등록전용]";
+                disableAdminControls();
+            }
+
+            await syncAllDatabaseTables();
+            setupFormSubmission();
+            setupKanbanFilter();
+            setupHistoryFilters();
+        }
+
+        function disableAdminControls() {
+            const submitBtn = document.getElementById('btn-submit-reg');
+            if (submitBtn) submitBtn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> 불용 전산 자산 기부신청 등록 (신청 허용)`;
+        }
+
+        function handleLogout() {
+            window.location.reload();
+        }
+
+        function generateUniqueJobId() {
+            const prefix = "NVH-RE";
+            const rand = Math.floor(100000 + Math.random() * 900000);
+            return `${prefix}-${rand}`;
+        }
+
+        async function syncAllDatabaseTables() {
+            try {
+                const [resPRO, resPLN, resGET, resDES, resDON, resCER] = await Promise.all([
+                    supabaseClient.from('PRO_STS').select('*').order('created_at', { ascending: false }),
+                    supabaseClient.from('PLN_STS').select('*').order('created_at', { ascending: false }),
+                    supabaseClient.from('GET_STS').select('*').order('created_at', { ascending: false }),
+                    supabaseClient.from('DES_STS').select('*').order('created_at', { ascending: false }),
+                    supabaseClient.from('DON_STS').select('*').order('created_at', { ascending: false }),
+                    supabaseClient.from('CER_STS').select('*').order('created_at', { ascending: false })
+                ]);
+
+                db_PRO = resPRO.data || [];
+                db_PLN = resPLN.data || [];
+                db_GET = resGET.data || [];
+                db_DES = resDES.data || [];
+                db_DON = resDON.data || [];
+                db_CER = resCER.data || [];
+
+                renderKanban();
+                updateAggregatedMetrics();
+                initPlantSelectionCounters();
+                renderHistoryTable(); 
+                
+                // 차트가 보이는 상태라면 업데이트
+                if (!document.getElementById('analytics-view').classList.contains('hidden')) {
+                    renderAnalytics();
+                }
+
+            } catch(e) {
+                console.error("데이터 동기화 실패: ", e);
+            }
+        }
+
+        // ==========================================
+        // SINGLE SOURCE OF TRUTH (상태 관리 최적화)
+        // ==========================================
+        // 더 높은 단계의 테이블(예: DES_STS)의 데이터가 존재하면 기존 아이템(수량) 구성을 비우고 새로 세팅(OCR 확정본 반영)
+        function buildTrackingDictionary() {
+            let trackingDict = {};
+            const allTables = [
+                { data: db_PRO, stage: 1 }, { data: db_PLN, stage: 2 }, { data: db_GET, stage: 3 },
+                { data: db_DES, stage: 4 }, { data: db_DON, stage: 5 }, { data: db_CER, stage: 6 }
+            ];
+
+            allTables.forEach(table => {
+                table.data.forEach(row => {
+                    if (!trackingDict[row.job_id]) {
+                        trackingDict[row.job_id] = { 
+                            job_id: row.job_id, factory: row.factory, items: {}, stage: table.stage, 
+                            lastItemStage: 0, 
+                            des_flag: row.des_flag, rep_flag: row.rep_flag,
+                            dates: { sub: null, get: null, arr: null, des: null, don: null, cer: null }
+                        };
+                    }
+                    if (table.stage >= trackingDict[row.job_id].stage) trackingDict[row.job_id].stage = table.stage;
+                    
+                    // 핵심 로직: 상위 단계 데이터로 Items 완전 덮어쓰기
+                    if (table.stage > trackingDict[row.job_id].lastItemStage) {
+                        trackingDict[row.job_id].items = {};
+                        trackingDict[row.job_id].lastItemStage = table.stage;
+                    }
+                    if (table.stage === trackingDict[row.job_id].lastItemStage) {
+                        trackingDict[row.job_id].items[row.type] = row.qty;
+                    }
+
+                    // Collect dates
+                    if (row.sub_date) trackingDict[row.job_id].dates.sub = row.sub_date;
+                    if (row.get_date) trackingDict[row.job_id].dates.get = row.get_date;
+                    if (row.arr_date) trackingDict[row.job_id].dates.arr = row.arr_date;
+                    
+                    // DB Not-Null 에러 방지를 위해 넣은 더미값(1900년도)인 경우 null로 취급하여 파쇄증빙 대기 상태 유지
+                    if (row.des_date && !row.des_date.startsWith('1900')) trackingDict[row.job_id].dates.des = row.des_date;
+                    
+                    if (row.don_date) trackingDict[row.job_id].dates.don = row.don_date;
+                    if (row.cer_date) trackingDict[row.job_id].dates.cer = row.cer_date;
+                });
+            });
+            return trackingDict;
+        }
+
+        function updateAggregatedMetrics() {
+            const trackingDict = buildTrackingDictionary();
+            
+            let totalQty = 0, totalValue = 0, totalCarbon = 0, secureShredded = 0, donationReceiptTotal = 0;
+            let takeoverJobs = new Set();
+
+            Object.values(trackingDict).forEach(job => {
+                let jobTotalQty = 0;
+                // 확정된 최신 수량을 기준으로 산출
+                Object.entries(job.items).forEach(([type, qty]) => {
+                    const q = Number(qty);
+                    jobTotalQty += q;
+                    totalQty += q;
+                    
+                    const spec = APP_SPECS[type] || APP_SPECS["서버/기타"];
+                    const assessedVal = q * spec.unitValue;
+                    const savedDisp = q * spec.dispSaving;
+                    const taxCred = assessedVal * TAX_RATE;
+
+                    totalValue += (savedDisp + taxCred);
+                    totalCarbon += (q * spec.co2Saving);
+
+                    if (job.dates.des) secureShredded += q;
+                    if (job.dates.don) donationReceiptTotal += assessedVal;
+                });
+                
+                if (job.dates.arr) { // Represents DES_STS or above (Takeover document verified)
+                    takeoverJobs.add(job.job_id);
+                }
+            });
+
+            document.getElementById('stat-total-qty').innerText = `${totalQty.toLocaleString()} 대`;
+            document.getElementById('stat-total-value').innerText = `${Math.round(totalValue).toLocaleString()} 원`;
+            document.getElementById('stat-carbon-saved').innerText = `${totalCarbon.toLocaleString()} kg`;
+            
+            const secureRate = totalQty > 0 ? ((secureShredded / totalQty) * 100).toFixed(1) : 0;
+            document.getElementById('stat-security-rate').innerText = `${secureRate} %`;
+
+            document.getElementById('archive-takeover-count').innerText = `${takeoverJobs.size} 건`;
+            document.getElementById('archive-shred-count').innerText = `${secureShredded} EA`;
+            document.getElementById('archive-donation-receipt').innerText = `₩ ${donationReceiptTotal.toLocaleString()}`;
+            document.getElementById('archive-carbon-tons').innerText = `${(totalCarbon / 1000).toFixed(2)} Tons`;
+
+            updateCharts(trackingDict);
+        }
+
+        function updateCharts(trackingDict = null) {
+            if (!trackingDict) trackingDict = buildTrackingDictionary();
+            
+            let carbonData = { "노트북": 0, "데스크탑": 0, "모니터": 0, "서버/기타": 0 };
+            let financialCategories = { disposing: 0, taxCredit: 0 };
+
+            Object.values(trackingDict).forEach(job => {
+                Object.entries(job.items).forEach(([type, qty]) => {
+                    const q = Number(qty);
+                    const spec = APP_SPECS[type] || APP_SPECS["서버/기타"];
+                    
+                    if (carbonData[type] !== undefined) {
+                        carbonData[type] += (q * spec.co2Saving);
+                    } else {
+                        carbonData["서버/기타"] += (q * spec.co2Saving);
+                    }
+                    financialCategories.disposing += (q * spec.dispSaving);
+                    financialCategories.taxCredit += (q * spec.unitValue * TAX_RATE);
+                });
+            });
+
+            if (financialChart) {
+                financialChart.data.datasets[0].data = [financialCategories.disposing, financialCategories.taxCredit];
+                financialChart.update();
+            } else {
+                const ctxFin = document.getElementById('chart-financial').getContext('2d');
+                financialChart = new Chart(ctxFin, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['유상폐기비용 절감액', '법인세 절감 혜택'],
+                        datasets: [{ data: [financialCategories.disposing, financialCategories.taxCredit], backgroundColor: ['#10b981', '#6366f1'], hoverOffset: 4, borderWidth: 1 }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { font: { size: 10, family: 'Noto Sans KR' }, boxWidth: 10 } } } }
+                });
+            }
+
+            if (carbonChart) {
+                carbonChart.data.datasets[0].data = [carbonData["노트북"], carbonData["데스크탑"], carbonData["모니터"], carbonData["서버/기타"]];
+                carbonChart.update();
+            } else {
+                const ctxCar = document.getElementById('chart-carbon').getContext('2d');
+                carbonChart = new Chart(ctxCar, {
+                    type: 'bar',
+                    data: {
+                        labels: ['노트북', '데스크탑', '모니터', '서버'],
+                        datasets: [{ label: 'CO2 저감량 (kg)', data: [carbonData["노트북"], carbonData["데스크탑"], carbonData["모니터"], carbonData["서버/기타"]], backgroundColor: '#0284c7', borderRadius: 6 }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 9 } } }, x: { ticks: { font: { size: 9, family: 'Noto Sans KR' } } } }, plugins: { legend: { display: false } } }
+                });
+            }
+        }
+
+        function renderAnalytics() {
+            const trackingDict = buildTrackingDictionary();
+            
+            let monthlyData = {};
+            let factoryData = {};
+            let categoryData = {};
+            let stageData = { '1. 기부신청': 0, '2. 일정조율': 0, '3. 수거계획': 0, '4. 파쇄/증빙': 0 };
+
+            Object.values(trackingDict).forEach(job => {
+                let jobQty = 0;
+                Object.entries(job.items).forEach(([type, qty]) => {
+                    const q = Number(qty);
+                    jobQty += q;
+                    // Category Data
+                    categoryData[type] = (categoryData[type] || 0) + q;
+                });
+
+                // Monthly Data based on submission date
+                const dateStr = job.dates.sub;
+                if(dateStr) {
+                    const month = dateStr.substring(0, 7); // YYYY-MM
+                    monthlyData[month] = (monthlyData[month] || 0) + jobQty;
+                }
+
+                // Factory Data
+                factoryData[job.factory] = (factoryData[job.factory] || 0) + jobQty;
+
+                // Pipeline Stage Data
+                if(job.stage === 1) stageData['1. 기부신청'] += jobQty;
+                else if(job.stage === 2) stageData['2. 일정조율'] += jobQty;
+                else if(job.stage === 3) stageData['3. 수거계획'] += jobQty;
+                else if(job.stage >= 4) stageData['4. 파쇄/증빙'] += jobQty;
+            });
+
+            // Prepare Chart Arrays
+            const sortedMonths = Object.keys(monthlyData).sort();
+            const trendLabels = sortedMonths;
+            const trendValues = sortedMonths.map(m => monthlyData[m]);
+
+            // 상위 10개 사업장 정렬
+            const sortedFactories = Object.keys(factoryData).sort((a,b) => factoryData[b] - factoryData[a]).slice(0, 10); 
+            const factoryLabels = sortedFactories;
+            const factoryValues = sortedFactories.map(f => factoryData[f]);
+
+            const categoryLabels = Object.keys(categoryData);
+            const categoryValues = categoryLabels.map(c => categoryData[c]);
+            const categoryColors = ['#0ea5e9', '#8b5cf6', '#14b8a6', '#f59e0b', '#ec4899', '#64748b'];
+
+            const stageLabels = Object.keys(stageData);
+            const stageValues = stageLabels.map(s => stageData[s]);
+
+            // 1. Monthly Trend Chart
+            if(trendChart) {
+                trendChart.data.labels = trendLabels;
+                trendChart.data.datasets[0].data = trendValues;
+                trendChart.update();
+            } else {
+                const ctxTrend = document.getElementById('chart-monthly-trend').getContext('2d');
+                trendChart = new Chart(ctxTrend, {
+                    type: 'line',
+                    data: {
+                        labels: trendLabels,
+                        datasets: [{
+                            label: '수거 등록 볼륨', data: trendValues,
+                            borderColor: '#6366f1', backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                            borderWidth: 2, fill: true, tension: 0.3, pointBackgroundColor: '#fff', pointBorderColor: '#6366f1'
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { borderDash: [2, 4] } }, x: { grid: { display: false } } } }
+                });
+            }
+
+            // 2. Factory Rank Chart
+            if(factoryChart) {
+                factoryChart.data.labels = factoryLabels;
+                factoryChart.data.datasets[0].data = factoryValues;
+                factoryChart.update();
+            } else {
+                const ctxFact = document.getElementById('chart-factory-rank').getContext('2d');
+                factoryChart = new Chart(ctxFact, {
+                    type: 'bar',
+                    data: {
+                        labels: factoryLabels,
+                        datasets: [{ label: '누적 기부(대)', data: factoryValues, backgroundColor: '#3b82f6', borderRadius: 4 }]
+                    },
+                    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true }, y: { ticks: { font: { size: 10, family: 'Noto Sans KR' } } } } }
+                });
+            }
+
+            // 3. Category Distribution Chart
+            if(categoryChart) {
+                categoryChart.data.labels = categoryLabels;
+                categoryChart.data.datasets[0].data = categoryValues;
+                categoryChart.update();
+            } else {
+                const ctxCat = document.getElementById('chart-category-dist').getContext('2d');
+                categoryChart = new Chart(ctxCat, {
+                    type: 'polarArea',
+                    data: {
+                        labels: categoryLabels,
+                        datasets: [{ data: categoryValues, backgroundColor: categoryColors.map(c => c + '80'), borderColor: categoryColors, borderWidth: 1 }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { font: { size: 11, family: 'Noto Sans KR' } } } } }
+                });
+            }
+
+            // 4. Pipeline Stage Chart
+            if(stageChart) {
+                stageChart.data.datasets[0].data = stageValues;
+                stageChart.update();
+            } else {
+                const ctxStage = document.getElementById('chart-stage-dist').getContext('2d');
+                stageChart = new Chart(ctxStage, {
+                    type: 'bar',
+                    data: {
+                        labels: stageLabels,
+                        datasets: [{ label: '대기 자산(대)', data: stageValues, backgroundColor: ['#3b82f6', '#eab308', '#6366f1', '#10b981'], borderRadius: 6 }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { borderDash: [2, 4] } } } }
+                });
+            }
+        }
+
+        function initPlantSelectionCounters() {
+            const summaryList = document.getElementById('plant-quick-list');
+            summaryList.innerHTML = '';
+
+            let locSums = {};
+            const trackingDict = buildTrackingDictionary();
+
+            Object.values(trackingDict).forEach(job => {
+                let jobTotalQty = 0;
+                Object.values(job.items).forEach(q => jobTotalQty += Number(q));
+                locSums[job.factory] = (locSums[job.factory] || 0) + jobTotalQty;
+            });
+
+            const plantsList = [
+                { name: "GH신소재 포천 R&BD", type: "R&BD" }, { name: "엔브이에이치코리아 R&BD", type: "R&BD" },
+                { name: "엔티엠 WTC R&BD", type: "R&BD" }, { name: "브이피케이 DESIGN", type: "DESIGN" },
+                { name: "엔브이에이치오버헤드 아산", type: "PLANT" }, { name: "엔브이에이치플로어 구미", type: "PLANT" },
+                { name: "GH신소재 구미", type: "PLANT" }, { name: "엔브이에이치코리아 경주", type: "PLANT" },
+                { name: "엔브이에이치오버헤드 울산", type: "PLANT" }, { name: "엔브이에이치코리아 울산", type: "PLANT" }
+            ];
+
+            plantsList.forEach(p => {
+                const totalInQueue = locSums[p.name] || 0;
+                const badgeColor = p.type === 'R&BD' ? 'bg-indigo-950 text-indigo-300' : p.type === 'DESIGN' ? 'bg-sky-950 text-sky-300' : 'bg-slate-800 text-slate-300';
+                
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between py-1.5 border-b border-slate-800/80 last:border-b-0';
+                item.innerHTML = `
+                    <span class="flex items-center gap-2">
+                        <span class="w-1.5 h-1.5 rounded-full ${totalInQueue > 0 ? 'bg-emerald-400' : 'bg-slate-600'}"></span>
+                        <span class="text-[11px] text-slate-300 font-semibold truncate max-w-[170px]">${p.name}</span>
+                    </span>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[9px] px-1.5 py-0.5 rounded font-black ${badgeColor}">${p.type}</span>
+                        <span class="font-extrabold text-[11px] ${totalInQueue > 0 ? 'text-emerald-400' : 'text-slate-500'}">${totalInQueue} 대</span>
+                    </div>
+                `;
+                summaryList.appendChild(item);
+            });
+        }
+
+        function renderKanban() {
+            const container1 = document.getElementById('kanban-stage-1');
+            const container2 = document.getElementById('kanban-stage-2');
+            const container3 = document.getElementById('kanban-stage-3');
+            const container4 = document.getElementById('kanban-stage-4');
+
+            container1.innerHTML = ''; container2.innerHTML = ''; container3.innerHTML = ''; container4.innerHTML = '';
+            let count1 = 0, count2 = 0, count3 = 0, count4 = 0;
+            
+            const filterValue = document.getElementById('filter-kanban').value;
+            const matchesFilter = (plant) => {
+                if (filterValue === 'R&BD' && !plant.includes('R&BD') && !plant.includes('DESIGN')) return false;
+                if (filterValue === 'PLANT' && (plant.includes('R&BD') || plant.includes('DESIGN'))) return false;
+                return true;
+            };
+
+            const trackingDict = buildTrackingDictionary();
+
+            Object.keys(trackingDict).forEach(jobId => {
+                const item = trackingDict[jobId];
+                if (!matchesFilter(item.factory)) return;
+
+                const itemTypes = Object.keys(item.items);
+                const totalQty = itemTypes.reduce((sum, type) => sum + Number(item.items[type]), 0);
+                const desc = itemTypes.length > 1 ? `${itemTypes[0]} ${item.items[itemTypes[0]]}대 외 ${itemTypes.length - 1}품목` : (itemTypes.length === 1 ? `${itemTypes[0]} ${item.items[itemTypes[0]]}대` : '수량 없음');
+
+                const isArrived = !!item.dates.arr;
+                const isDestroyed = !!item.dates.des;
+                const isDonated = !!item.dates.don;
+                const isCertified = !!item.dates.cer;
+
+                let statusBadgeText = "기부 신청"; let statusBadgeColor = "bg-blue-50 text-blue-700";
+                
+                if (item.stage === 2) { statusBadgeText = "일정 조율 중"; statusBadgeColor = "bg-yellow-50 text-yellow-700 border border-yellow-200"; }
+                else if (item.stage === 3) { statusBadgeText = "수거 예정"; statusBadgeColor = "bg-indigo-50 text-indigo-700 border border-indigo-200"; }
+                else if (item.stage >= 4) {
+                    if (isCertified) { statusBadgeText = "인증서 발행 완료"; statusBadgeColor = "bg-green-100 text-green-800 border border-green-300"; }
+                    else if (isDonated) { statusBadgeText = "기부영수증 발행"; statusBadgeColor = "bg-emerald-50 text-emerald-700 border border-emerald-200"; }
+                    else if (isDestroyed) { statusBadgeText = "보안 파쇄 완료"; statusBadgeColor = "bg-purple-50 text-purple-700 border border-purple-200"; }
+                    else if (isArrived) { statusBadgeText = "입고/파쇄 대기"; statusBadgeColor = "bg-slate-100 text-slate-700 border border-slate-300"; }
+                }
+
+                const card = document.createElement('div');
+                card.className = 'bg-white p-3.5 rounded-lg border border-slate-200 shadow-sm space-y-2 hover:shadow transition-shadow relative';
+                
+                const isAdmin = currentUser && currentUser.role === 'ADMIN';
+                let nextActionBtn = "";
+
+                if (isAdmin) {
+                    if (item.stage === 1) {
+                        nextActionBtn = `<button onclick="initiateNextStageDialog('${jobId}', 2)" class="text-[10px] bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-1 px-2 rounded flex items-center gap-1">일정 확정 <i class="fa-solid fa-chevron-right"></i></button>`;
+                    } else if (item.stage === 2) {
+                        nextActionBtn = `<button onclick="initiateNextStageDialog('${jobId}', 3)" class="text-[10px] bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-1 px-2 rounded flex items-center gap-1 w-full justify-center">인계인수서/계획확정 <i class="fa-solid fa-chevron-right"></i></button>`;
+                    } else if (item.stage === 3) {
+                        nextActionBtn = `<button onclick="initiateNextStageDialog('${jobId}', 4)" class="text-[10px] bg-slate-700 hover:bg-slate-800 text-white font-bold py-1 px-2 rounded flex items-center gap-1 w-full justify-center">수거 완료 이관 <i class="fa-solid fa-chevron-right"></i></button>`;
+                    } else if (item.stage >= 4) {
+                        let buttons = [];
+                        if (isArrived && !isDestroyed) {
+                            buttons.push(`<button onclick="initiateNextStageDialog('${jobId}', 4.5)" class="text-[10px] bg-purple-600 hover:bg-purple-700 text-white font-bold py-1 px-2 rounded flex items-center justify-between w-full">파쇄 증빙 업로드 <i class="fa-solid fa-chevron-right"></i></button>`);
+                        }
+                        if (isDestroyed && !isDonated) {
+                            buttons.push(`<button onclick="initiateNextStageDialog('${jobId}', 5)" class="text-[10px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-1 px-2 rounded flex items-center justify-between w-full">영수증 업로드 <i class="fa-solid fa-chevron-right"></i></button>`);
+                        }
+                        if (isDonated && !isCertified) {
+                            buttons.push(`<button onclick="initiateNextStageDialog('${jobId}', 6)" class="text-[10px] bg-green-600 hover:bg-green-700 text-white font-bold py-1 px-2 rounded flex items-center justify-between w-full">탄소증서 업로드 <i class="fa-solid fa-chevron-right"></i></button>`);
+                        }
+                        nextActionBtn = `<div class="flex flex-col gap-1 w-full pt-1">${buttons.join('')}</div>`;
+                    }
+                }
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase">${item.job_id}</span>
+                        <span class="text-[10px] font-bold ${statusBadgeColor} px-2 py-0.5 rounded">${statusBadgeText}</span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-slate-800 text-xs truncate" title="${item.factory}">${item.factory}</h4>
+                        <p class="text-[11px] text-slate-500 mt-0.5">장비: <span class="font-bold text-emerald-600">총 ${totalQty}대</span> <span class="text-slate-400 font-medium">(${desc})</span></p>
+                    </div>
+                    <div class="flex flex-wrap gap-1 pt-1 border-t border-slate-100">
+                        ${item.des_flag ? '<span class="text-[8px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-bold"><i class="fa-solid fa-circle-check text-indigo-600"></i> 파쇄신청</span>' : ''}
+                        ${item.rep_flag ? '<span class="text-[8px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-bold"><i class="fa-solid fa-file-invoice-dollar text-emerald-600"></i> 기부영수증</span>' : ''}
+                    </div>
+                    ${nextActionBtn ? `<div class="flex items-center justify-end mt-1 border-t border-slate-100">${nextActionBtn}</div>` : ''}
+                `;
+
+                if (item.stage === 1) { container1.appendChild(card); count1++; }
+                else if (item.stage === 2) { container2.appendChild(card); count2++; }
+                else if (item.stage === 3) { container3.appendChild(card); count3++; }
+                else if (item.stage >= 4) { container4.appendChild(card); count4++; }
+            });
+
+            document.getElementById('count-step-1').innerText = count1;
+            document.getElementById('count-step-2').innerText = count2;
+            document.getElementById('count-step-3').innerText = count3;
+            document.getElementById('count-step-4').innerText = count4;
+        }
+
+        function setupHistoryFilters() {
+            document.getElementById('history-factory-filter').addEventListener('change', renderHistoryTable);
+            document.getElementById('history-status-filter').addEventListener('change', renderHistoryTable);
+        }
+
+        function renderHistoryTable() {
+            const tableBody = document.getElementById('history-table-body');
+            const emptyState = document.getElementById('history-empty-state');
+            const factoryFilter = document.getElementById('history-factory-filter').value;
+            const statusFilter = document.getElementById('history-status-filter').value;
+            
+            tableBody.innerHTML = '';
+            const trackingDict = buildTrackingDictionary(); // 최신 확정 데이터 기준
+            
+            // Populate Factory Dropdown dynamically if empty
+            const factorySelect = document.getElementById('history-factory-filter');
+            if (factorySelect.options.length <= 1) {
+                const factories = [...new Set(Object.values(trackingDict).map(item => item.factory))].sort();
+                factories.forEach(f => {
+                    const opt = document.createElement('option');
+                    opt.value = f; opt.innerText = f;
+                    factorySelect.appendChild(opt);
+                });
+            }
+
+            let renderedCount = 0;
+
+            Object.values(trackingDict).sort((a,b) => b.job_id.localeCompare(a.job_id)).forEach(item => {
+                // Apply Filters
+                if (factoryFilter !== 'ALL' && item.factory !== factoryFilter) return;
+                if (statusFilter !== 'ALL' && item.stage.toString() !== statusFilter && !(statusFilter === '4' && item.stage >= 4 && !item.dates.don) && !(statusFilter === '5' && item.stage >= 5 && !item.dates.cer) && !(statusFilter === '6' && item.stage === 6)) return;
+
+                // Format Details (새로 덮어씌워진 최신 items를 순회)
+                const itemTypes = Object.entries(item.items).map(([k, v]) => `${k} <span class="font-semibold text-slate-800">${v}</span>`).join(', ');
+                
+                // Determine Status Logic
+                let statusText = "기부 신청 대기"; let statusColor = "bg-blue-100 text-blue-800";
+                if (item.stage === 2) { statusText = "일정 조율 중"; statusColor = "bg-yellow-100 text-yellow-800"; }
+                else if (item.stage === 3) { statusText = "수거 계획 확정"; statusColor = "bg-indigo-100 text-indigo-800"; }
+                else if (item.stage >= 4) {
+                    if (item.dates.cer) { statusText = "탄소인증 종결"; statusColor = "bg-green-100 text-green-800"; }
+                    else if (item.dates.don) { statusText = "기부영수증 발행"; statusColor = "bg-emerald-100 text-emerald-800"; }
+                    else if (item.dates.des) { statusText = "보안파쇄 완료"; statusColor = "bg-purple-100 text-purple-800"; }
+                    else if (item.dates.arr) { statusText = "수거(입고) 확정"; statusColor = "bg-slate-200 text-slate-800"; }
+                }
+
+                const safeDate = (d) => d ? d.split('T')[0] : '-';
+
+                // OCR/수거 완료된 경우 강조 효과 부여
+                const isConfirmed = item.stage >= 4;
+
+                const tr = document.createElement('tr');
+                tr.className = `transition-colors ${isConfirmed ? 'bg-emerald-50/20 hover:bg-emerald-50/50' : 'hover:bg-slate-50'}`;
+                tr.innerHTML = `
+                    <td class="px-4 py-3 font-mono text-xs font-bold text-slate-500">${item.job_id}</td>
+                    <td class="px-4 py-3 font-semibold text-slate-800">${item.factory}</td>
+                    <td class="px-4 py-3 text-[11px] text-slate-600 max-w-xs truncate" title="${Object.entries(item.items).map(([k,v])=>k+' '+v).join(', ')}">
+                        ${isConfirmed ? '<i class="fa-solid fa-check text-emerald-500 mr-1" title="OCR/실수량 확정완료"></i>' : ''}${itemTypes}
+                    </td>
+                    <td class="px-4 py-3">
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black ${statusColor}">${statusText}</span>
+                    </td>
+                    <td class="px-4 py-3 text-xs text-slate-500">${safeDate(item.dates.sub)}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500">${safeDate(item.dates.get)}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500">
+                        ${item.dates.cer ? `<span class="text-green-600 font-bold" title="종결일"><i class="fa-solid fa-check mr-1"></i>${safeDate(item.dates.cer)}</span>` : 
+                          item.dates.don ? `<span class="text-emerald-600" title="기부영수증"><i class="fa-solid fa-receipt mr-1"></i>${safeDate(item.dates.don)}</span>` : 
+                          item.dates.des ? `<span class="text-purple-600" title="파쇄일"><i class="fa-solid fa-shield-halved mr-1"></i>${safeDate(item.dates.des).split('T')[0]}</span>` : '-'}
+                    </td>
+                `;
+                tableBody.appendChild(tr);
+                renderedCount++;
+            });
+
+            if (renderedCount === 0) {
+                tableBody.parentElement.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+            } else {
+                tableBody.parentElement.classList.remove('hidden');
+                emptyState.classList.add('hidden');
+            }
+        }
+
+        function setupKanbanFilter() {
+            document.getElementById('filter-kanban').addEventListener('change', renderKanban);
+        }
+
+        function setupFormSubmission() {
+            const form = document.getElementById('asset-reg-form');
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+
+                const plant = document.getElementById('reg-location').value;
+                const security = document.getElementById('reg-sec-destroy').checked;
+                const receipt = document.getElementById('reg-donation-receipt').checked;
+
+                if (!plant) {
+                    alertModal("경고", "대상 사업장 거점을 반드시 선택해 주십시오.");
+                    return;
+                }
+
+                // 다중 기부 아이템 맵핑
+                const mappings = [
+                    { id: 'desktop', name: '데스크탑' }, { id: 'monitor', name: '모니터' },
+                    { id: 'laptop', name: '노트북' }, { id: 'periph', name: '키보드/마우스' },
+                    { id: 'printer', name: '프린터' }, { id: 'server', name: '서버/기타' }
+                ];
+                
+                let items = [];
+                mappings.forEach(m => {
+                    let q = parseInt(document.getElementById(`qty-${m.id}`).value) || 0;
+                    if(q > 0) items.push({ type: m.name, qty: q });
+                });
+
+                if (items.length === 0) {
+                    alertModal("경고", "최소 1개 이상의 장비 수량을 입력하세요.");
+                    return;
+                }
+
+                const generatedId = generateUniqueJobId();
+                const currentDateStr = new Date().toISOString().split('T')[0];
+
+                try {
+                    const insertData = items.map(item => ({
+                        factory: plant, type: item.type, qty: item.qty,
+                        des_flag: security, rep_flag: receipt,
+                        sub_date: currentDateStr, pro_date: "WAITING", job_id: generatedId
+                    }));
+
+                    const { error } = await supabaseClient.from('PRO_STS').insert(insertData);
+                    if (error) throw error;
+
+                    form.reset();
+                    alertModal("성공", `${plant}의 불용자산 기부신청이 완료되었으며 고유ID ${generatedId}가 생성되었습니다.`);
+                    await syncAllDatabaseTables();
+                } catch(err) {
+                    console.error(err);
+                    alertModal("오류", "데이터베이스 입력에 실패했습니다.");
+                }
+            });
+        }
+
+        async function initiateNextStageDialog(jobId, targetStage) {
+            const modal = document.getElementById('proof-modal');
+            const content = document.getElementById('modal-content');
+            modal.classList.remove('hidden');
+
+            const trackingDict = buildTrackingDictionary();
+            const d = trackingDict[jobId];
+            if (!d) return;
+
+            const today = new Date().toISOString().split('T')[0];
+            const itemsText = Object.entries(d.items).map(([k, v]) => `${k} ${v}대`).join(', ');
+
+            if (targetStage === 2) {
+                content.innerHTML = `
+                    <div class="space-y-4">
+                        <h3 class="text-lg font-bold text-slate-900"><i class="fa-solid fa-calendar-check text-yellow-500 mr-1"></i> 일정 조율 승인 처리 (PLN_STS)</h3>
+                        <p class="text-xs text-slate-500">신청된 불용자산에 대해 공식 일정 수거 조율 협의 단계를 개시합니다.</p>
+                        <div class="space-y-3 bg-slate-50 p-4 rounded-xl text-xs border">
+                            <div><strong>신청 자산 정보:</strong> ${d.factory} / <br><span class="text-emerald-600 font-bold">${itemsText}</span></div>
+                            <div class="grid grid-cols-2 gap-3 pt-2 border-t mt-2">
+                                <div>
+                                    <label class="block font-bold mb-1">일정협의 신청 일자</label>
+                                    <input type="date" id="form-pln-date" value="${today}" class="w-full p-2 border rounded">
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1">협의완료 확정 일자</label>
+                                    <input type="date" id="form-con-date" value="${today}" class="w-full p-2 border rounded">
+                                </div>
+                            </div>
+                        </div>
+                        <button onclick="commitStageUpgrade('${jobId}', 2)" class="w-full bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-3 rounded-lg text-sm">일정 확정 단계 등록</button>
+                    </div>
+                `;
+            } else if (targetStage === 3) {
+                content.innerHTML = `
+                    <div class="space-y-4">
+                        <h3 class="text-lg font-bold text-slate-900"><i class="fa-solid fa-file-pdf text-indigo-600 mr-1"></i> 양여물품 인계인수서 등록 (GET_STS)</h3>
+                        <p class="text-xs text-slate-500">인계인수서 PDF를 업로드하고 AI를 통해 실 수거 수량을 최종 확정합니다.</p>
+                        
+                        <div class="space-y-3 bg-slate-50 p-4 rounded-xl text-xs border">
+                            <div><strong>대상 사업장:</strong> ${d.factory}</div>
+                            <div><strong>현재 신청 수량:</strong> <span id="current-qty-display">${itemsText}</span></div>
+                            
+                            <div class="border-t pt-3 mt-3">
+                                <label class="block font-bold mb-2">인계인수서 업로드 (PDF)</label>
+                                <input type="file" id="ocr-pdf-upload" accept="application/pdf" class="w-full p-2 bg-white border rounded">
+                                <button onclick="processPDF_OCR('${jobId}')" id="btn-ocr" class="w-full mt-2 bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded shadow flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-microchip"></i> AI 인계인수서 분석 (Gemini OCR)
+                                </button>
+                                <div id="ocr-result" class="hidden mt-3 p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded font-mono text-[11px] leading-relaxed"></div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3 pt-3 mt-2 border-t">
+                                <div>
+                                    <label class="block font-bold mb-1">확정 일자</label>
+                                    <input type="date" id="form-con-date" value="${d.dates.con || today}" class="w-full p-2 border bg-slate-100" readonly>
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1">수거 예정 일자</label>
+                                    <input type="date" id="form-get-date" value="${today}" class="w-full p-2 border rounded">
+                                </div>
+                            </div>
+                        </div>
+                        <button onclick="commitStageUpgrade('${jobId}', 3)" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-lg text-sm">인계인수서/계획 확정 이관</button>
+                    </div>
+                `;
+            } else if (targetStage === 4) {
+                content.innerHTML = `
+                    <div class="space-y-4">
+                        <h3 class="text-lg font-bold text-slate-900"><i class="fa-solid fa-box-check text-slate-700 mr-1"></i> 수거 완료 (입고 이관)</h3>
+                        <p class="text-xs text-slate-500">자산이 입고지로 무사히 인계되었습니다. 파쇄 및 영수증 증빙 란으로 카드를 이동합니다.</p>
+                        
+                        <div class="space-y-3 bg-slate-50 p-4 rounded-xl text-xs border">
+                            <div><strong>신청 자산 정보:</strong> ${d.factory} / <br><span class="text-emerald-600 font-bold">${itemsText}</span></div>
+                            
+                            <div class="pt-2 border-t mt-2">
+                                <label class="block font-bold mb-1">입고 도착 일자 (arr_date)</label>
+                                <input type="date" id="form-arr-date" value="${today}" class="w-full p-2 border rounded">
+                            </div>
+                        </div>
+                        <button onclick="commitStageUpgrade('${jobId}', 4)" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 rounded-lg text-sm">수거 완료 이관 (증빙 대기)</button>
+                    </div>
+                `;
+            } else if (targetStage === 4.5) {
+                content.innerHTML = `
+                    <div class="space-y-4">
+                        <h3 class="text-lg font-bold text-slate-900"><i class="fa-solid fa-file-shield text-purple-600 mr-1"></i> 보안 파쇄 증빙 등록 (DES_STS)</h3>
+                        <p class="text-xs text-slate-500">저장장치 천공 처리가 완료된 증명서 및 사진을 업로드합니다.</p>
+                        <div class="space-y-3 bg-slate-50 p-4 rounded-xl text-xs border">
+                            <div><strong>자산 정보:</strong> ${d.factory} / <br><span class="text-emerald-600 font-bold">${itemsText}</span></div>
+                            <div class="pt-2 border-t mt-2">
+                                <label class="block font-bold mb-1">실제 파쇄 일자 (des_date)</label>
+                                <input type="date" id="form-des-date" value="${today}" class="w-full p-2 border rounded">
+                            </div>
+                            <div class="pt-2">
+                                <label class="block font-bold mb-1 text-slate-700">천공 확인서 파일 첨부 (파일명: ${jobId}_DES.[확장자]) <span class="text-red-500">*</span></label>
+                                <input type="file" id="form-file-shred" class="w-full p-2 border bg-white rounded cursor-pointer" accept="image/*,application/pdf">
+                            </div>
+                        </div>
+                        <button onclick="commitStageUpgrade('${jobId}', 4.5)" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 rounded-lg text-sm">보안 파쇄 완료 승인</button>
+                    </div>
+                `;
+            } else if (targetStage === 5) {
+                content.innerHTML = `
+                    <div class="space-y-4">
+                        <h3 class="text-lg font-bold text-slate-900"><i class="fa-solid fa-receipt text-emerald-600 mr-1"></i> 법정 기부금 영수증 발급 완료 (DON_STS)</h3>
+                        <p class="text-xs text-slate-500">지정기부금 단체를 통해 수령된 연말 법인 세액공제 영수증 증빙을 업로드합니다.</p>
+                        <div class="space-y-3 bg-slate-50 p-4 rounded-xl text-xs border">
+                            <div><strong>자산 정보:</strong> ${d.factory} / <br><span class="text-emerald-600 font-bold">${itemsText}</span></div>
+                            <div class="grid grid-cols-2 gap-3 pt-2 border-t mt-2">
+                                <div>
+                                    <label class="block font-bold mb-1">도착 일자</label>
+                                    <input type="date" value="${d.dates.arr || today}" class="w-full p-2 border bg-slate-100" readonly>
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1">기부 완료 일자</label>
+                                    <input type="date" id="form-don-date" value="${today}" class="w-full p-2 border rounded">
+                                </div>
+                            </div>
+                            <div class="pt-2">
+                                <label class="block font-bold mb-1 text-slate-700">기부 영수증 첨부 (파일명: ${jobId}_DON.[확장자]) <span class="text-red-500">*</span></label>
+                                <input type="file" id="form-file-receipt" class="w-full p-2 border bg-white rounded cursor-pointer" accept="image/*,application/pdf">
+                            </div>
+                        </div>
+                        <button onclick="commitStageUpgrade('${jobId}', 5)" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-lg text-sm">기부 영수증 발급 완료 등록</button>
+                    </div>
+                `;
+            } else if (targetStage === 6) {
+                content.innerHTML = `
+                    <div class="space-y-4">
+                        <h3 class="text-lg font-bold text-slate-900"><i class="fa-solid fa-leaf text-green-600 mr-1"></i> 탄소 절감 자원순환 확인서 완료 (CER_STS)</h3>
+                        <p class="text-xs text-slate-500">장비가 안전하게 친환경 제자원화되어 획득된 최종 온실가스 감축 성과를 등록합니다.</p>
+                        <div class="space-y-3 bg-slate-50 p-4 rounded-xl text-xs border">
+                            <div><strong>자산 정보:</strong> ${d.factory} / <br><span class="text-emerald-600 font-bold">${itemsText}</span></div>
+                            <div class="grid grid-cols-2 gap-3 pt-2 border-t mt-2">
+                                <div>
+                                    <label class="block font-bold mb-1">도착 일자</label>
+                                    <input type="date" value="${d.dates.arr || today}" class="w-full p-2 border bg-slate-100" readonly>
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1">인증 발행 일자</label>
+                                    <input type="date" id="form-cer-date" value="${today}" class="w-full p-2 border rounded">
+                                </div>
+                            </div>
+                            <div class="pt-2">
+                                <label class="block font-bold mb-1 text-slate-700">탄소 절감 확인서 파일 첨부 (파일명: ${jobId}_CER.[확장자]) <span class="text-red-500">*</span></label>
+                                <input type="file" id="form-file-certificate" class="w-full p-2 border bg-white rounded cursor-pointer" accept="image/*,application/pdf">
+                            </div>
+                        </div>
+                        <button onclick="commitStageUpgrade('${jobId}', 6)" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-lg text-sm">최종 탄소증서 발급 완료</button>
+                    </div>
+                `;
+            }
+        }
+
+        async function commitStageUpgrade(jobId, targetStage) {
+            closeMockProof();
+
+            try {
+                const trackingDict = buildTrackingDictionary();
+                const source = trackingDict[jobId];
+                if (!source) return;
+
+                const today = new Date().toISOString();
+
+                if (targetStage === 2) {
+                    const plnDate = document.getElementById('form-pln-date').value;
+                    const conDate = document.getElementById('form-con-date').value;
+
+                    await supabaseClient.from('PRO_STS').update({ pro_date: today }).eq('job_id', jobId);
+
+                    const jobRows = db_PRO.filter(x => x.job_id === jobId);
+                    const insertData = jobRows.map(row => ({
+                        factory: row.factory, type: row.type, qty: row.qty, des_flag: row.des_flag, rep_flag: row.rep_flag,
+                        pln_date: plnDate, con_date: conDate, job_id: jobId
+                    }));
+                    
+                    const { error } = await supabaseClient.from('PLN_STS').insert(insertData);
+                    if (error) throw error;
+                    alertModal("일정 협의 등록 성공", "일정 수거 협의 단계(PLN_STS)로 정상 이관 완료되었습니다.");
+
+                } else if (targetStage === 3) {
+                    const conDate = document.getElementById('form-con-date').value;
+                    const getDate = document.getElementById('form-get-date').value;
+                    const fileInput = document.getElementById('ocr-pdf-upload');
+
+                    // OCR 인계인수서 업로드 (GET_STS 이관시 첨부)
+                    if (fileInput && fileInput.files && fileInput.files.length > 0) {
+                        const file = fileInput.files[0];
+                        const extension = file.name.split('.').pop();
+                        const filePath = `${jobId}_GET.${extension}`;
+                        const { error: uploadError } = await supabaseClient.storage.from('DONATE_IMG').upload(filePath, file, { upsert: true });
+                        if (uploadError) throw uploadError;
+                    }
+
+                    const jobRows = db_PLN.filter(x => x.job_id === jobId);
+                    const insertData = [];
+                    
+                    // OCR 데이터가 반영되어 있다면 그것을 기준으로 덮어씌움
+                    if (ocrUpdatedItems) {
+                        for (const [type, qty] of Object.entries(ocrUpdatedItems)) {
+                            const baseRow = jobRows.find(x => x.type === type) || jobRows[0];
+                            insertData.push({
+                                factory: baseRow.factory, type: type, qty: qty,
+                                des_flag: baseRow.des_flag, rep_flag: baseRow.rep_flag,
+                                con_date: conDate, get_date: getDate, job_id: jobId
+                            });
+                        }
+                    } else {
+                        jobRows.forEach(row => {
+                            insertData.push({
+                                factory: row.factory, type: row.type, qty: row.qty,
+                                des_flag: row.des_flag, rep_flag: row.rep_flag,
+                                con_date: conDate, get_date: getDate, job_id: jobId
+                            });
+                        });
+                    }
+
+                    const { error } = await supabaseClient.from('GET_STS').insert(insertData);
+                    if (error) throw error;
+                    alertModal("수거 계획/수량 확정 완료", "최종 실물 수거 지정 단계(GET_STS)로 이관 및 수량이 업데이트 되었습니다.");
+                    ocrUpdatedItems = null; // reset
+
+                } else if (targetStage === 4) {
+                    const arrDate = document.getElementById('form-arr-date').value;
+                    
+                    // DES_STS 테이블의 Not-Null 제약 위반(null value in column "des_date" violates not-null constraint)을 피하기 위해
+                    // 수거 완료(입고) 시점에는 des_date에 1900년도 더미 날짜를 삽입하고 이후 4.5단계(증빙업로드)에서 올바르게 업데이트합니다.
+                    const placeholderDate = new Date("1900-01-01T00:00:00Z").toISOString();
+                    
+                    const jobRows = db_GET.filter(x => x.job_id === jobId);
+                    const insertData = jobRows.map(row => ({
+                        factory: row.factory, type: row.type, qty: row.qty,
+                        des_flag: row.des_flag, rep_flag: row.rep_flag,
+                        arr_date: arrDate, des_date: placeholderDate, job_id: jobId 
+                    }));
+                    
+                    const { error: insertError } = await supabaseClient.from('DES_STS').insert(insertData);
+                    if (insertError) throw insertError;
+                    
+                    // UI 상으로는 arrDate만 있는 것처럼 보이기 위해 des_date가 null인 것처럼 가상 기록 (로컬 반영)
+                    db_DES.push(...insertData.map(item => ({...item, des_date: null}))); 
+                    
+                    alertModal("수거 입고 완료", "자산 수거가 완료되어 증빙 및 파쇄 란(DES_STS)으로 이동하였습니다.");
+
+                } else if (targetStage === 4.5) {
+                    const desDate = document.getElementById('form-des-date').value;
+                    const fileInput = document.getElementById('form-file-shred');
+
+                    if (!fileInput.files || fileInput.files.length === 0) {
+                        return alertModal("보안 파쇄 경고", "천공 확인서 증빙 이미지를 첨부해 주십시오.");
+                    }
+
+                    const file = fileInput.files[0];
+                    const extension = file.name.split('.').pop();
+                    const filePath = `${jobId}_DES.${extension}`;
+
+                    const { error: uploadError } = await supabaseClient.storage.from('DONATE_IMG').upload(filePath, file, { upsert: true });
+                    if (uploadError) throw uploadError;
+
+                    // 실제 파쇄 일자로 업데이트
+                    const safeDesDate = new Date(desDate).toISOString(); 
+                    const { error: updateError } = await supabaseClient.from('DES_STS').update({ des_date: safeDesDate }).eq('job_id', jobId);
+                    if (updateError) throw updateError;
+                    alertModal("보안 파쇄 승인 완료", "물리적 디스크 파쇄(DES_STS) 완료 및 증빙서 업로드가 완결되었습니다.");
+
+                } else if (targetStage === 5) {
+                    const donDate = document.getElementById('form-don-date').value;
+                    const fileInput = document.getElementById('form-file-receipt');
+                    if (!fileInput.files || fileInput.files.length === 0) return alertModal("영수증 오류", "원본 증빙을 첨부하십시오.");
+                    
+                    const file = fileInput.files[0];
+                    const filePath = `${jobId}_DON.${file.name.split('.').pop()}`;
+                    
+                    const { error: uploadError } = await supabaseClient.storage.from('DONATE_IMG').upload(filePath, file, { upsert: true });
+                    if (uploadError) throw uploadError;
+
+                    const jobRows = db_DES.filter(x => x.job_id === jobId);
+                    const insertData = jobRows.map(row => ({
+                        factory: row.factory, type: row.type, qty: row.qty, des_flag: row.des_flag, rep_flag: row.rep_flag,
+                        arr_date: row.arr_date, don_date: donDate, job_id: jobId
+                    }));
+                    
+                    const { error: insertError } = await supabaseClient.from('DON_STS').insert(insertData);
+                    if (insertError) throw insertError;
+                    alertModal("세금 영수증 연동 완료", "정식 기부금 감액 청구(DON_STS) 프로세스가 등재되었습니다.");
+                    
+                } else if (targetStage === 6) {
+                    const cerDate = document.getElementById('form-cer-date').value;
+                    const fileInput = document.getElementById('form-file-certificate');
+                    if (!fileInput.files || fileInput.files.length === 0) return alertModal("인증서 수집 경고", "확인서 원본 문서를 첨부하십시오.");
+                    
+                    const file = fileInput.files[0];
+                    const filePath = `${jobId}_CER.${file.name.split('.').pop()}`;
+                    
+                    const { error: uploadError } = await supabaseClient.storage.from('DONATE_IMG').upload(filePath, file, { upsert: true });
+                    if (uploadError) throw uploadError;
+
+                    const jobRows = db_DON.filter(x => x.job_id === jobId);
+                    const insertData = jobRows.map(row => ({
+                        factory: row.factory, type: row.type, qty: row.qty, des_flag: row.des_flag, rep_flag: row.rep_flag,
+                        arr_date: row.arr_date, cer_date: cerDate, job_id: jobId
+                    }));
+                    
+                    const { error: insertError } = await supabaseClient.from('CER_STS').insert(insertData);
+                    if (insertError) throw insertError;
+                    alertModal("전 과정 종결", "탄소 절감 환경 확인서(CER_STS) 발행을 통해 일정이 최종 완결되었습니다.");
+                }
+
+                await syncAllDatabaseTables();
+
+            } catch(e) {
+                console.error(e);
+                alertModal("이관 처리 실패", "작업 수행 도중 오류가 발생했습니다.");
+            }
+        }
+
+        async function processPDF_OCR(jobId) {
+            const fileInput = document.getElementById('ocr-pdf-upload');
+            if (!fileInput.files.length) return alertModal("경고", '인계인수서 PDF 파일을 선택해주세요.');
+            
+            const file = fileInput.files[0];
+            const btn = document.getElementById('btn-ocr');
+            const resultArea = document.getElementById('ocr-result');
+            
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> 문서 인식 중...`;
+            btn.disabled = true;
+
+            try {
+                const base64Data = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result.split(',')[1]);
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
+
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${TARGET_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
+                const payload = {
+                    contents: [{
+                        parts: [
+                            { text: "이 문서는 '20260811_한국IT복지진흥원.pdf' 양여물품 인계인수서입니다. 표에 기재된 품명과 수량을 정확히 추출하여 JSON 형식으로 반환해주세요. 예시: {\"노트북\": 10, \"데스크탑\": 30, \"모니터\": 25, \"서버/기타\": 1}. 절대로 마크다운이나 다른 텍스트 설명 없이 순수 JSON 객체만 출력하세요. '컴퓨터(본체)'는 '데스크탑'으로, '빔프로젝터'나 '복사기' 등 기타기기는 '서버/기타'로 합산하여 분류해주세요." },
+                            { inlineData: { mimeType: "application/pdf", data: base64Data } }
+                        ]
+                    }],
+                    generationConfig: { responseMimeType: "application/json" }
+                };
+
+                const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                const result = await response.json();
+                if (result.error) throw new Error(result.error.message);
+
+                const rawJson = result.candidates[0].content.parts[0].text;
+                const parsedItems = JSON.parse(rawJson);
+                
+                ocrUpdatedItems = {};
+                for (const [key, value] of Object.entries(parsedItems)) {
+                    let stdName = key.replace(/\(.*?\)/g, '').trim(); 
+                    if(stdName === "컴퓨터" || stdName === "컴퓨터(본체)") stdName = "데스크탑";
+                    ocrUpdatedItems[stdName] = (ocrUpdatedItems[stdName] || 0) + (parseInt(value) || 0);
+                }
+
+                resultArea.classList.remove('hidden');
+                resultArea.innerHTML = `<strong><i class="fa-solid fa-check text-emerald-600"></i> 자동 인식 성공 (이관 시 실 수량 자동 반영)</strong><br>` + 
+                    Object.entries(ocrUpdatedItems).map(([k, v]) => `<span class="ml-2 font-bold">- ${k}: ${v}대</span>`).join('<br>');
+                    
+                const currentDisplay = document.getElementById('current-qty-display');
+                currentDisplay.innerHTML = `<span class="line-through text-slate-400 mr-2">${currentDisplay.innerText}</span> <span class="text-emerald-600 font-bold">${Object.entries(ocrUpdatedItems).map(([k, v]) => `${k} ${v}대`).join(', ')}</span>`;
+
+            } catch (err) {
+                console.error(err);
+                alertModal("OCR 분석 실패", "오류가 발생했습니다. 에러: " + err.message);
+            } finally {
+                btn.innerHTML = `<i class="fa-solid fa-microchip"></i> AI 인계인수서 분석 (Gemini OCR) 재시도`;
+                btn.disabled = false;
+            }
+        }
+
+        async function openMockProof(docType) {
+            const modal = document.getElementById('proof-modal');
+            const content = document.getElementById('modal-content');
+            modal.classList.remove('hidden');
+
+            const getEvidenceList = async (prefix) => {
+                const { data, error } = await supabaseClient.storage.from('DONATE_IMG').list('');
+                if (error || !data) return [];
+                return data.filter(file => file.name.includes(prefix));
+            };
+
+            const renderList = (files, icon, badgeColor, title, desc, linkPrefix) => {
+                let fileListHTML = files.length === 0 ? `<div class="text-slate-400 text-xs py-4 text-center">등록 보관된 증빙 파일이 존재하지 않습니다.</div>` :
+                    files.map(f => `
+                        <div class="flex items-center justify-between p-2 bg-white rounded border border-slate-200">
+                            <span class="text-xs font-semibold text-slate-700 truncate max-w-[280px]">${f.name}</span>
+                            <a href="${SUPABASE_URL}/storage/v1/object/public/DONATE_IMG/${f.name}" target="_blank" class="text-xs ${badgeColor} text-white font-bold py-1 px-2.5 rounded">
+                                <i class="fa-solid fa-cloud-arrow-down mr-1"></i> 확인
+                            </a>
+                        </div>
+                    `).join('');
+
+                content.innerHTML = `
+                    <div class="text-center space-y-3">
+                        <div class="${icon} text-4xl"></div>
+                        <h3 class="font-extrabold text-slate-900 text-lg">${title}</h3>
+                        <p class="text-xs text-slate-500">${desc}</p>
+                        <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl text-left text-xs space-y-2.5 max-h-64 overflow-y-auto">
+                            <span class="block font-black text-slate-800 border-b pb-1">■ 전사 아카이브 보관 이력 (${files.length} 건)</span>
+                            ${fileListHTML}
+                        </div>
+                    </div>
+                `;
+            };
+
+            if (docType === 'takeover') {
+                const files = await getEvidenceList('_GET');
+                renderList(files, 'text-blue-600 <i class="fa-solid fa-file-signature"></i>', 'bg-blue-600 hover:bg-blue-700', '양여물품 인계인수서 & 보안서약서', '현장에서 수거 인계 시 작성 및 확인된 인계인수서를 불러옵니다.');
+            } else if (docType === 'shred') {
+                const files = await getEvidenceList('_DES');
+                renderList(files, 'text-indigo-600 <i class="fa-solid fa-shield-halved"></i>', 'bg-indigo-600 hover:bg-indigo-700', '하드디스크 물리 파쇄 증명서', '물리 파쇄가 확보 완료된 원본 아카이브 리스트를 호출합니다.');
+            } else if (docType === 'receipt') {
+                const files = await getEvidenceList('_DON');
+                renderList(files, 'text-emerald-600 <i class="fa-solid fa-receipt"></i>', 'bg-emerald-600 hover:bg-emerald-700', '법정 기부금 세액 절감 영수증', '지정기부금 단체를 통해 발행되어 공공 회계 처리에 활용된 증빙입니다.');
+            } else if (docType === 'carbon') {
+                const files = await getEvidenceList('_CER');
+                renderList(files, 'text-green-600 <i class="fa-solid fa-leaf"></i>', 'bg-green-600 hover:bg-green-700', '이산화탄소 자원순환 환경 확인서', '얻어진 탄소 배출 저감 인증 실적을 확인합니다.');
+            }
+        }
+
+        function closeMockProof() {
+            document.getElementById('proof-modal').classList.add('hidden');
+        }
+
+        function alertModal(title, text) {
+            const modal = document.getElementById('proof-modal');
+            const content = document.getElementById('modal-content');
+            modal.classList.remove('hidden');
+            content.innerHTML = `
+                <div class="text-center space-y-3">
+                    <div class="text-emerald-500 text-4xl"><i class="fa-solid fa-circle-check"></i></div>
+                    <h3 class="font-extrabold text-slate-900 text-lg">${title}</h3>
+                    <p class="text-sm text-slate-600 leading-relaxed">${text}</p>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
